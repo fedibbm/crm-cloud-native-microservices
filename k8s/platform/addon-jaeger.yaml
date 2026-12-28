@@ -1,0 +1,67 @@
+# Traces distribuées : Jaeger « all-in-one » (collecteur, stockage en mémoire, interface).
+# Les proxys Envoy envoient leurs spans au format Zipkin (port 9411) ; l'interface est servie sous
+# localhost:8088/jaeger par l'entrée Istio (VirtualService crm-entry).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: istio-system
+  labels: {app: jaeger}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jaeger}
+  template:
+    metadata:
+      labels: {app: jaeger}
+      annotations: {sidecar.istio.io/inject: "false"}
+    spec:
+      containers:
+        - name: jaeger
+          image: docker.io/jaegertracing/all-in-one:1.58
+          imagePullPolicy: IfNotPresent
+          args: ["--memory.max-traces=20000", "--query.base-path=/jaeger"]
+          env:
+            - {name: COLLECTOR_ZIPKIN_HOST_PORT, value: ":9411"}
+          ports:
+            - {containerPort: 16686, name: http-query}
+            - {containerPort: 9411, name: http-zipkin}
+          readinessProbe:
+            httpGet: {path: /, port: 14269}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tracing
+  namespace: istio-system
+  labels: {app: jaeger}
+spec:
+  selector: {app: jaeger}
+  ports:
+    - {name: http-query, port: 80, targetPort: 16686}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zipkin
+  namespace: istio-system
+  labels: {app: jaeger}
+spec:
+  selector: {app: jaeger}
+  ports:
+    - {name: http-zipkin, port: 9411, targetPort: 9411}
+---
+# Active le traçage dans tout le maillage : 100 % des requêtes, envoyées au fournisseur « jaeger »
+# déclaré dans meshConfig.extensionProviders (k8s/platform/istio.yaml).
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: mesh-default
+  namespace: istio-system
+spec:
+  tracing:
+    - providers: [{name: jaeger}]
+      randomSamplingPercentage: 100

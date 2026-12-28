@@ -1,4 +1,4 @@
-# Interface web statique (nginx). Istio envoie /api/ à api-gateway et le reste ici.
+# Interface web statique (nginx), version v1 (1.0.0). Istio choisit la version servie (DestinationRule web-ui).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,8 +7,11 @@ metadata:
   labels: {app: web-ui, version: v1}
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
   selector:
-    matchLabels: {app: web-ui}
+    matchLabels: {app: web-ui, version: v1}
   template:
     metadata:
       labels: {app: web-ui, version: v1}
@@ -16,6 +19,35 @@ spec:
       containers:
         - name: web-ui
           image: crm/web-ui:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+---
+# Interface web statique (nginx), version v2 (2.0.0). Istio choisit la version servie (DestinationRule web-ui).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-ui-v2
+  namespace: crm
+  labels: {app: web-ui, version: v2}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: web-ui, version: v2}
+  template:
+    metadata:
+      labels: {app: web-ui, version: v2}
+    spec:
+      containers:
+        - name: web-ui
+          image: crm/web-ui:2.0.0
           imagePullPolicy: IfNotPresent
           ports: [{name: http, containerPort: 8080}]
           readinessProbe:

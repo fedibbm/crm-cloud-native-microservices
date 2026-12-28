@@ -1,0 +1,91 @@
+# Intégration continue (CI) et sécurité (DevSecOps) du CRM.
+# À chaque push : compilation et tests Java, vérification des services Python, cohérence des manifestes
+# avec leur générateur, construction des 10 images, puis analyse de vulnérabilités avec Trivy.
+# Le déploiement reste manuel (tools/deploy.sh) : le cluster kind tourne sur un poste, hors d'atteinte de GitHub.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  java:
+    name: Java (compilation et tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17", cache: maven}
+      - name: mvn verify
+        run: mvn -B -f services/pom.xml verify
+      - name: Résumé des tests
+        if: always()
+        run: |
+          echo "### Tests JUnit" >> "$GITHUB_STEP_SUMMARY"
+          grep -h "Tests run" services/*/target/surefire-reports/*.txt >> "$GITHUB_STEP_SUMMARY" || echo "aucun rapport" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: services/*/target/app.jar
+          retention-days: 3
+
+  python:
+    name: Python (installation et compilation)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [activity-service, notification-service, control-service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r services/${{ matrix.service }}/requirements.txt
+      - run: python -m compileall -q services/${{ matrix.service }}/app
+
+  manifestes:
+    name: Manifestes à jour
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Le dépôt contient bien ce que produit tools/gen_k8s.py
+        run: |
+          python tools/gen_k8s.py
+          git diff --exit-code k8s/
+
+  images:
+    name: Images et analyse Trivy
+    needs: [java, python]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [customer-service, deal-service, product-service, invoice-service, auth-service,
+                  api-gateway, activity-service, notification-service, control-service, web-ui]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: jars, path: services}
+      - name: Construction de l'image
+        run: docker build -t crm/${{ matrix.service }}:ci services/${{ matrix.service }}
+      - name: Analyse de vulnérabilités (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: crm/${{ matrix.service }}:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          output: trivy-${{ matrix.service }}.txt
+          exit-code: "0"
+      - name: Résumé Trivy
+        run: |
+          echo "### Trivy : ${{ matrix.service }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^Total|^crm/|^usr/|^app" trivy-${{ matrix.service }}.txt | head -20 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.service }}
+          path: trivy-${{ matrix.service }}.txt

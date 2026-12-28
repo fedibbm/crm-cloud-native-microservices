@@ -33,12 +33,84 @@ metadata:
 data:
   allow-snippet-annotations: "false"
   alerting_rules.yml: |
-    {}
+    # Alertes du CRM (ajoutées au fichier de l'addon Istio). Évaluées toutes les 15 s.
+    groups:
+    - name: crm
+      rules:
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="customer-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: customer-service}
+        annotations:
+          summary: "customer-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="deal-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: deal-service}
+        annotations:
+          summary: "deal-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="product-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: product-service}
+        annotations:
+          summary: "product-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="invoice-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: invoice-service}
+        annotations:
+          summary: "invoice-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="activity-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: activity-service}
+        annotations:
+          summary: "activity-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="notification-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: notification-service}
+        annotations:
+          summary: "notification-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="api-gateway"} == 1)
+        for: 15s
+        labels: {severity: critique, service: api-gateway}
+        annotations:
+          summary: "api-gateway : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="auth-service"} == 1)
+        for: 15s
+        labels: {severity: critique, service: auth-service}
+        annotations:
+          summary: "auth-service : aucun pod ne répond au scraping Prometheus"
+      - alert: ServiceSansPodPret
+        expr: absent(up{namespace="crm", app="web-ui"} == 1)
+        for: 15s
+        labels: {severity: critique, service: web-ui}
+        annotations:
+          summary: "web-ui : aucun pod ne répond au scraping Prometheus"
+      - alert: ErreursServeurElevees
+        expr: |
+          sum by (destination_service_name) (rate(istio_requests_total{reporter="source", destination_service_namespace="crm", response_code=~"5.."}[1m]))
+            / sum by (destination_service_name) (rate(istio_requests_total{reporter="source", destination_service_namespace="crm"}[1m])) > 0.05
+        for: 15s
+        labels: {severity: critique}
+        annotations:
+          summary: "{{ $labels.destination_service_name }} : plus de 5 % de réponses 5xx sur la dernière minute"
+      - alert: LatenceElevee
+        expr: |
+          histogram_quantile(0.95, sum by (le, destination_service_name) (rate(istio_request_duration_milliseconds_bucket{reporter="source", destination_service_namespace="crm"}[1m]))) > 1000
+        for: 15s
+        labels: {severity: avertissement}
+        annotations:
+          summary: "{{ $labels.destination_service_name }} : latence p95 au-dessus de 1 s"
   alerts: |
     {}
   prometheus.yml: |
     global:
-      evaluation_interval: 1m
+      evaluation_interval: 15s
       scrape_interval: 15s
       scrape_timeout: 10s
     rule_files:

@@ -12,6 +12,9 @@ VERSION = "1.0.0"
 # Version déployée par service ; les autres restent en VERSION.
 # deal-service 1.1.0 : appel à customer-service par Dapr, 503 au lieu de « client inexistant » en cas de panne.
 VERSIONS = {"deal-service": "1.1.0"}
+# Interface : deux versions côte à côte ; Istio répartit le trafic (canary, blue-green, miroir).
+WEB_UI = {"v1": "1.0.0", "v2": "2.0.0"}
+WEB_UI_WEIGHTS = {"v1": 0, "v2": 100}     # état final : v2 promue à 100 %
 
 SERVICES = [
     # nom, langage, base, utilise Dapr, réplicas
@@ -418,25 +421,31 @@ spec:
 
 
 def web_ui() -> str:
-    return f"""
-# Interface web statique (nginx). Istio envoie /api/ à api-gateway et le reste ici.
+    parts = []
+    for ver, tag in WEB_UI.items():
+        name = "web-ui" if ver == "v1" else f"web-ui-{ver}"
+        parts.append(f"""
+# Interface web statique (nginx), version {ver} ({tag}). Istio choisit la version servie (DestinationRule web-ui).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: web-ui
+  name: {name}
   namespace: crm
-  labels: {{app: web-ui, version: v1}}
+  labels: {{app: web-ui, version: {ver}}}
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {{maxSurge: 1, maxUnavailable: 0}}
   selector:
-    matchLabels: {{app: web-ui}}
+    matchLabels: {{app: web-ui, version: {ver}}}
   template:
     metadata:
-      labels: {{app: web-ui, version: v1}}
+      labels: {{app: web-ui, version: {ver}}}
     spec:
       containers:
         - name: web-ui
-          image: crm/web-ui:{VERSION}
+          image: crm/web-ui:{tag}
           imagePullPolicy: IfNotPresent
           ports: [{{name: http, containerPort: 8080}}]
           readinessProbe:
@@ -444,16 +453,18 @@ spec:
           resources:
             requests: {{cpu: 10m, memory: 16Mi}}
             limits: {{memory: 64Mi}}
----
+""")
+    parts.append("""
 apiVersion: v1
 kind: Service
 metadata:
   name: web-ui
   namespace: crm
 spec:
-  selector: {{app: web-ui}}
-  ports: [{{name: http, port: 8080, targetPort: http}}]
-"""
+  selector: {app: web-ui}
+  ports: [{name: http, port: 8080, targetPort: http}]
+""")
+    return "---".join(parts)
 
 
 def hpa() -> str:
@@ -507,7 +518,22 @@ spec:
       timeout: 10s
     - match: [{uri: {prefix: /control}}]
       route: [{destination: {host: control-service, port: {number: 8080}}}]
-    - route: [{destination: {host: web-ui, port: {number: 8080}}}]
+    - match: [{uri: {prefix: /jaeger}}]
+      route: [{destination: {host: tracing.istio-system.svc.cluster.local, port: {number: 80}}}]
+    - route:
+""" + "".join(f"        - {{destination: {{host: web-ui, subset: {v}, port: {{number: 8080}}}}, weight: {w}}}\n"
+              for v, w in WEB_UI_WEIGHTS.items()) + """---
+# Versions de l'interface, désignées par l'étiquette « version » des pods.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: web-ui
+  namespace: crm
+spec:
+  host: web-ui
+  subsets:
+    - {name: v1, labels: {version: v1}}
+    - {name: v2, labels: {version: v2}}
 ---
 # mTLS obligatoire entre tous les pods de l'espace crm.
 apiVersion: security.istio.io/v1

@@ -91,8 +91,13 @@
 
     <div class="card" style="margin-bottom:14px">
       <h2>Pannes et temps de réparation</h2>
-      <table><thead><tr><th>Panne</th><th>Service</th><th>Durée</th><th>Erreurs</th></tr></thead>
-        <tbody id="inc"><tr><td colspan="4" style="color:var(--muted)">Aucune panne provoquée pour l'instant.</td></tr></tbody></table>
+      <table><thead><tr><th>Panne</th><th>Service</th><th>Alerte</th><th>Durée</th><th>Erreurs</th></tr></thead>
+        <tbody id="inc"><tr><td colspan="5" style="color:var(--muted)">Aucune panne provoquée pour l'instant.</td></tr></tbody></table>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>Alertes Prometheus</h2>
+      <ul id="alerts" style="list-style:none;margin:0;padding:0;font-size:14px"><li style="color:var(--muted)">Aucune alerte.</li></ul>
     </div>
 
     <div class="card">
@@ -214,9 +219,12 @@ function paint(s) {
   // incidents
   const rows = s.incidents.slice().reverse().map(i => {
     const d = i.en_cours ? `<span class="live">${(s.t - i.debut).toFixed(0)} s…</span>` : `<span class="done">${(i.repare - i.debut).toFixed(1)} s</span>`;
-    return `<tr><td>${i.action}</td><td class="mono">${i.service.replace('-service','')}</td><td>${d}</td><td>${i.erreurs}</td></tr>`;
+    const det = i.detecte ? `<span class="done">${(i.detecte - i.debut).toFixed(0)} s</span>` : (i.en_cours ? '<span class="live">…</span>' : '–');
+    return `<tr><td>${i.action}</td><td class="mono">${i.service.replace('-service','')}</td><td>${det}</td><td>${d}</td><td>${i.erreurs}</td></tr>`;
   });
   if (rows.length) $('inc').innerHTML = rows.join('');
+  const al = (s.alertes || []).map(a => `<li style="padding:5px 0;border-bottom:1px solid var(--line)"><b style="color:${a.etat === 'firing' ? 'var(--ko)' : 'var(--warn)'}">${a.etat === 'firing' ? 'ALERTE' : 'en attente'}</b> ${a.nom} · <span class="mono">${a.service}</span><br><span style="color:var(--muted)">${a.resume}</span></li>`);
+  $('alerts').innerHTML = al.length ? al.join('') : '<li style="color:var(--muted)">Aucune alerte.</li>';
 }
 
 async function api(path, opts) {

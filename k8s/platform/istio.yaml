@@ -5,6 +5,10 @@ spec:
   profile: default
   meshConfig:
     accessLogFile: /dev/stdout
+    # Fournisseur de traces utilisé par la ressource Telemetry (k8s/platform/addon-jaeger.yaml).
+    extensionProviders:
+      - name: jaeger
+        zipkin: {service: zipkin.istio-system.svc.cluster.local, port: 9411}
   values:
     global:
       proxy:

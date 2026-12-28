@@ -27,6 +27,7 @@ button.win{background:var(--claret)}
 /* En-tête */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px max(5vw,16px);background:var(--ink);color:var(--bg)}
 .brand{font-weight:800;font-size:20px}
+.brand .version{font-size:12px;font-weight:600;padding:2px 7px;margin-left:6px;border-radius:9px;background:#e9f2ee;color:#1d6b3a;vertical-align:middle}
 .top nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .top nav a{color:inherit;text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:500}
 .top nav a[aria-current=page]{background:var(--teal);color:#fff}

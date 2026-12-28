@@ -21,6 +21,7 @@ from pydantic import BaseModel
 NS = "crm"
 API = os.environ.get("CRM_API", "http://api-gateway:8080/api")
 NOTIF = os.environ.get("NOTIF_URL", "http://notification-service:8080/notifications")
+PROM = os.environ.get("PROM_URL", "http://prometheus.istio-system:9090")
 JWT_SECRET = os.environ.get("JWT_SECRET", "dev-only-secret-change-me-0123456789abcdef")
 TARGETS = ["customer-service", "deal-service", "product-service", "invoice-service",
            "activity-service", "notification-service"]
@@ -125,6 +126,7 @@ requests_log = deque(maxlen=4000)      # (id, t, service, statut, durée ms, che
 state = {"simulation": True, "token": None, "token_t": 0, "pending": {}, "invoiced": set(), "last_inv_ok": None}
 incidents = []                          # pannes provoquées et leur réparation
 events_log = deque(maxlen=200)          # notifications vues (événements Kafka)
+alerts_now = []                         # alertes Prometheus en cours (pending ou firing)
 
 
 def sales_token():
@@ -227,6 +229,44 @@ def events_loop():
         time.sleep(1)
 
 
+def rfc3339(v):
+    """Horodatage Prometheus (« 2026-12-28T18:48:56.397123456Z ») en secondes depuis l'époque, en UTC."""
+    import calendar
+    base, _, frac = v.rstrip("Z").partition(".")
+    try:
+        return calendar.timegm(time.strptime(base, "%Y-%m-%dT%H:%M:%S")) + float("0." + (frac or "0"))
+    except ValueError:
+        return 0.0
+
+
+def alerts_loop():
+    """Lit les alertes de Prometheus ; la première alerte « firing » d'un service date la détection d'une panne."""
+    global alerts_now
+    while True:
+        try:
+            data = httpx.get(PROM + "/api/v1/alerts", timeout=3).json()["data"]["alerts"]
+            now = time.time()
+            cur = []
+            for a in data:
+                lab = a.get("labels", {})
+                svc = lab.get("service") or lab.get("destination_service_name") or ""
+                cur.append({"nom": lab.get("alertname"), "service": svc, "etat": a.get("state"),
+                            "resume": a.get("annotations", {}).get("summary", "")})
+                if a.get("state") == "firing":
+                    # seule une alerte née après la panne la détecte (pas une alerte encore active d'avant)
+                    active = rfc3339(a.get("activeAt", ""))
+                    with lock:
+                        for inc in incidents:
+                            if (inc.get("detecte") is None and inc.get("repare") is None and svc in inc["cibles"]
+                                    and active >= inc["debut"] - 1):
+                                inc["detecte"] = now
+                                inc["alerte"] = lab.get("alertname")
+            alerts_now = cur
+        except Exception:
+            pass
+        time.sleep(3)
+
+
 # ---------------------------------------------------------------------------------------------
 # Incidents : de l'action au retour des réponses 200 pour le service visé
 def note_outcome(svc, code, t):
@@ -244,10 +284,11 @@ def note_outcome(svc, code, t):
                 inc["repare"] = t
 
 
-def open_incident(action, svc, wait_restart=False):
+def open_incident(action, svc, wait_restart=False, cibles=None):
     with lock:
         incidents.append({"id": len(incidents) + 1, "action": action, "service": svc, "debut": time.time(),
-                          "attente_relance": wait_restart, "relance": False, "erreurs": 0})
+                          "attente_relance": wait_restart, "relance": False, "erreurs": 0,
+                          "cibles": cibles or [svc], "detecte": None})
 
 
 class Action(BaseModel):
@@ -277,7 +318,8 @@ def act(a: Action, user=Depends(admin)):
                     inc["relance"] = True
     elif a.type == "cut":
         cut_link(True)
-        open_incident("lien deal → customer coupé (Istio)", "deal-service", wait_restart=True)
+        open_incident("lien deal → customer coupé (Istio)", "deal-service", wait_restart=True,
+                      cibles=["deal-service", "customer-service"])
     elif a.type == "uncut":
         cut_link(False)
         with lock:
@@ -311,9 +353,11 @@ def act(a: Action, user=Depends(admin)):
 @app.get("/control/api/state")
 def snapshot(since: float = 0, user=Depends(admin)):
     now = time.time()
+    with lock:                       # copie sous verrou : les fils de simulation écrivent en parallèle
+        log_copy = list(requests_log)
     services = {}
     for s in TARGETS + ["api-gateway", "auth-service", "web-ui"]:
-        recent = [r for r in requests_log if r["svc"] == s and now - r["t"] < 10]
+        recent = [r for r in log_copy if r["svc"] == s and now - r["t"] < 10]
         ok = sum(r["code"] in (200, 201) for r in recent)
         services[s] = {"pods": pods_of(s), "req_10s": len(recent),
                        "succes": round(100 * ok / len(recent)) if recent else None,
@@ -323,19 +367,20 @@ def snapshot(since: float = 0, user=Depends(admin)):
         evs = [e for e in events_log if e["t"] > since]
         pend = state["pending"]
         inc = [dict(i, en_cours=i.get("repare") is None) for i in incidents[-8:]]
-    return {"t": now, "services": services, "requetes": reqs[-300:], "evenements": evs,
+    return {"t": now, "services": services, "requetes": reqs[-300:], "evenements": evs, "alertes": alerts_now,
             "pannes": faults(), "incidents": inc, "simulation": state["simulation"],
             "attente_facture": {"n": len(pend), "plus_ancienne_s": round(now - min(pend.values())) if pend else 0}}
 
 
 @app.get("/control/api/incidents.csv", response_class=PlainTextResponse)
 def export(user=Depends(admin)):
-    lines = ["id,action,service,debut,premiere_erreur,repare,mttr_s,indisponibilite_s,erreurs"]
+    lines = ["id,action,service,debut,premiere_erreur,detecte,alerte,repare,detection_s,mttr_s,indisponibilite_s,erreurs"]
     for i in incidents:
         mttr = round(i["repare"] - i["debut"], 1) if i.get("repare") else ""
         down = round(i["repare"] - i["premiere_erreur"], 1) if i.get("repare") and i.get("premiere_erreur") else ""
+        det = round(i["detecte"] - i["debut"], 1) if i.get("detecte") else ""
         lines.append(f'{i["id"]},"{i["action"]}",{i["service"]},{i["debut"]:.1f},{i.get("premiere_erreur", "")},'
-                     f'{i.get("repare", "")},{mttr},{down},{i.get("erreurs", 0)}')
+                     f'{i.get("detecte") or ""},{i.get("alerte", "")},{i.get("repare", "")},{det},{mttr},{down},{i.get("erreurs", 0)}')
     return "\n".join(lines) + "\n"
 
 
@@ -352,5 +397,5 @@ def page():
 
 @app.on_event("startup")
 def start_loops():
-    for f in (simulation_loop, business_loop, events_loop):
+    for f in (simulation_loop, business_loop, events_loop, alerts_loop):
         threading.Thread(target=f, daemon=True).start()
