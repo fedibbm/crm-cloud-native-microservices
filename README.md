@@ -73,6 +73,8 @@ Pour une nouvelle version, changer `VERSIONS` dans `tools/gen_k8s.py`, régéné
 | `tools/capacity.sh` | nombre de pods que la machine porte réellement |
 | `tools/test_alertes.py` | quatre pannes provoquées et délai de détection par les alertes Prometheus |
 | `tools/test_strategies.py` | canary, miroir, blue-green et retour arrière sur l'interface (v1 / v2), 200 requêtes par étape |
+| `tools/canary_web_ui.py` | mise en production de l'interface 3.0.0 en canary : 10 %, 50 %, 100 % |
+| `tools/seed_demo.py --reset` | vide les tables puis saisit, par l'API, 24 clients, 18 affaires et leurs factures (sauvegarder avant) |
 
 Les résultats de chaque script sont dans `results/`.
 

@@ -12,6 +12,8 @@ import os, random, threading, time, uuid
 from collections import deque
 from pathlib import Path
 
+from concurrent.futures import ThreadPoolExecutor
+
 import httpx, jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -123,8 +125,10 @@ READS = [("customer-service", "/customers?q={w}"), ("deal-service", "/deals"),
          ("activity-service", "/activities"), ("notification-service", "/notifications")]
 
 requests_log = deque(maxlen=4000)      # (id, t, service, statut, durée ms, chemin)
-state = {"simulation": True, "token": None, "token_t": 0, "pending": {}, "invoiced": set(), "last_inv_ok": None}
+# La simulation démarre arrêtée : elle écrit dans les bases (clients, affaires), on l'active pour une démonstration.
+state = {"simulation": os.environ.get("SIMULATION", "off") == "on", "token": None, "token_t": 0, "pending": {}, "invoiced": set(), "last_inv_ok": None}
 incidents = []                          # pannes provoquées et leur réparation
+POOL = ThreadPoolExecutor(max_workers=8)   # nombre de fils borné : la mémoire reste stable même si l'API ralentit
 events_log = deque(maxlen=200)          # notifications vues (événements Kafka)
 alerts_now = []                         # alertes Prometheus en cours (pending ou firing)
 
@@ -161,14 +165,14 @@ def simulation_loop():
             time.sleep(0.5); continue
         try:
             svc, path = READS[i % len(READS)]; i += 1
-            threading.Thread(target=call, args=(svc, "GET", path.format(w=random.choice(CITIES))), daemon=True).start()
+            POOL.submit(call, svc, "GET", path.format(w=random.choice(CITIES)))
             now = time.time()
-            if now - last_deal > 15:
+            if now - last_deal > 60:          # une affaire gagnée par minute
                 last_deal = now
-                threading.Thread(target=win_a_deal, daemon=True).start()
-            if now - last_customer > 45:
+                POOL.submit(win_a_deal)
+            if now - last_customer > 300:     # un client toutes les cinq minutes
                 last_customer = now
-                threading.Thread(target=new_customer, daemon=True).start()
+                POOL.submit(new_customer)
         except Exception:
             pass
         time.sleep(1 / 6)

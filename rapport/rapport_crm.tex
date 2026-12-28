@@ -250,8 +250,9 @@ dinars.
 \begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.82\textwidth]{ui-crop.jpg}
-  \caption{Tableau de bord de l'interface : affaires par étape, montant gagné
-           dans le mois, appels de bienvenue à passer et derniers événements.}
+  \caption{Tableau de bord de l'interface (version~3.0.0) : montant à signer,
+           montant gagné dans le mois, factures à encaisser, affaires par étape,
+           rappels à faire et derniers événements.}
   \label{fig:ui}
 \end{figure}
 
@@ -541,7 +542,7 @@ Le tableau~\ref{tab:istio} liste les ressources appliquées.
     \toprule
     \rowcolor{headerblue}
     \tete{Ressource} & \tete{Effet} \\
-    \code{Gateway}, \code{VirtualService crm-entry} & \code{/api/} vers \code{api-gateway} avec un délai maximal de 10~s ; \code{/control} vers la salle de contrôle ; \code{/jaeger} vers Jaeger ; le reste vers \code{web-ui}, réparti entre ses versions v1 et v2 \\
+    \code{Gateway}, \code{VirtualService crm-entry} & \code{/api/} vers \code{api-gateway} avec un délai maximal de 10~s ; \code{/control} vers la salle de contrôle ; \code{/jaeger} vers Jaeger ; le reste vers \code{web-ui}, réparti entre ses versions v1, v2 et v3 (v3 reçoit tout le trafic) \\
     \code{PeerAuthentication default} & mTLS en mode STRICT dans tout l'espace \code{crm} \\
     \code{VirtualService} (customer, deal) & 2 nouvelles tentatives sur erreur 5xx ou connexion coupée, 2~s par tentative \\
     \code{DestinationRule} (customer, deal) & un pod qui renvoie 3 erreurs 5xx de suite est écarté 30~s \\
@@ -941,7 +942,7 @@ cours~\cite{escheikhdeploy}. Les trois autres demandent de faire tourner
 deux versions en même temps et de choisir qui reçoit quel trafic : c'est le
 rôle d'Istio. L'interface sert de terrain d'essai, parce qu'elle est
 légère : \code{web-ui} en version~1.0.0 et \code{web-ui-v2} en version~2.0.0
-tournent côte à côte, une \code{DestinationRule} les désigne par
+tournent côte à côte pour ces essais, une \code{DestinationRule} les désigne par
 l'étiquette \code{version}, et la route par défaut de \code{crm-entry}
 répartit le trafic entre elles (figure~\ref{fig:strategies}).
 
@@ -995,6 +996,14 @@ demandés) ; pour un service Spring Boot, ce serait environ 305~Mio par pod
 (section~\ref{sec:capacite}). C'est pourquoi le rolling reste la stratégie
 par défaut des services Java, et le canary ou le blue-green sont réservés
 aux changements risqués.
+
+La refonte de l'interface (version~3.0.0 : menu latéral, tableaux paginés,
+nouvelle mise en page du tableau de bord) a été mise en production par ce
+même mécanisme, avec \code{tools/canary\_web\_ui.py} : 10~\%, puis 50~\%,
+puis 100~\% du trafic, 200~requêtes à chaque étape. La version~3.0.0 a
+répondu à 19~requêtes sur 200 à 10~\%, à 94 sur 200 à 50~\% et aux 200 à
+100~\%, sans aucun échec. Les versions~1.0.0 et~2.0.0 restent déployées sans
+trafic : elles servent au retour arrière et aux tests ci-dessus.
 
 \section{Maintenance : un incident réel}
 \label{sec:maintenance}
@@ -1118,7 +1127,8 @@ pod supprimé est revenu en 18,6~s sans qu'aucune alerte ne parte. C'est
 voulu, pour ne pas réveiller un exploitant pour ce que Kubernetes répare
 seul. La coupure du lien est la plus lente à détecter (86,7~s) : la règle
 mesure un taux sur une minute, et \code{deal-service} reçoit environ une
-lecture par seconde pour une seule création d'affaire toutes les 15~s ; les
+lecture par seconde pour une seule création d'affaire toutes les 15~s (rythme de la
+simulation au moment de la mesure) ; les
 quelques 503 mettent du temps à dépasser 5~\% du total. Une règle par type
 de requête serait plus rapide.
 
@@ -1304,10 +1314,13 @@ CRM réagir, puis se réparer, avec le temps de réparation mesuré
 \end{figure}
 
 Un nouveau microservice, \code{control-service} (FastAPI), fait tourner la
-page (figure~\ref{fig:controle}). Il joue en continu l'activité d'un
+page (figure~\ref{fig:controle}). Sur demande, il joue l'activité d'un
 commercial à travers \code{api-gateway}, environ 6~requêtes par seconde :
-recherches, lectures, un client créé toutes les 45~s, une affaire ouverte et
-gagnée toutes les 15~s. Chaque requête apparaît sur la carte comme un point
+recherches, lectures, un client créé toutes les 5~minutes, une affaire
+ouverte et gagnée chaque minute. La simulation démarre arrêtée, car elle
+écrit dans les bases : dans sa première version, elle créait une affaire
+toutes les 15~s et avait accumulé plus de 400~affaires gagnées en quelques
+jours, ce qui rendait l'interface illisible. Chaque requête apparaît sur la carte comme un point
 qui va de la passerelle au service visé, vert pour une réponse 2xx, rouge
 pour une erreur. Les événements Kafka lus dans \code{notification-service}
 apparaissent en orange sur le bus. Sous chaque service, un point par pod

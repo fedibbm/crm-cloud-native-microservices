@@ -88,3 +88,5 @@ phase("Blue-green : bascule vers v2", 0, 100)
 phase("Retour arrière : bascule vers v1", 100, 0)
 phase("Promotion finale : v2", 0, 100)
 (ROOT / "results" / "strategies.txt").write_text("\n".join(out_lines) + "\n")
+# La route de production (interface 3.0.0) est celle du dépôt : on la remet en place.
+subprocess.run(["kubectl", "--context", CTX, "apply", "-f", str(ROOT / "k8s/60-istio.yaml")], check=True, capture_output=True)
