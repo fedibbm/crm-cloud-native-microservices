@@ -1,0 +1,28 @@
+\begin{sequencediagram}
+  \newinst{nav}{Navigateur}
+  \newinst[1.7]{ing}{Entrée Istio}
+  \newinst[1.7]{gw}{api-gateway}
+  \newinst[1.7]{auth}{auth-service}
+  \newinst[1.7]{cust}{customer-service}
+  \newinst[1.7]{db}{PostgreSQL}
+
+  \begin{sdblock}{Connexion}{}
+    \mess{nav}{POST login}{ing}
+    \mess{ing}{mTLS}{gw}
+    \begin{call}{gw}{POST /auth/login}{auth}{JWT (60 min)}
+    \end{call}
+    \mess{gw}{accessToken}{nav}
+  \end{sdblock}
+
+  \begin{sdblock}{Requête authentifiée}{}
+    \mess{nav}{GET + Bearer}{ing}
+    \mess{ing}{mTLS}{gw}
+    \begin{callself}{gw}{vérifie le JWT}{}
+    \end{callself}
+    \begin{call}{gw}{GET /customers?q=}{cust}{200, JSON}
+      \begin{call}{cust}{SELECT}{db}{lignes}
+      \end{call}
+    \end{call}
+    \mess{gw}{200, liste des clients}{nav}
+  \end{sdblock}
+\end{sequencediagram}

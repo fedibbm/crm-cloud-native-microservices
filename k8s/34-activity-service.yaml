@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: activity-service
+  namespace: crm
+  labels: {app: activity-service, version: v1}
+spec:
+  replicas: 1
+  # Mise à jour progressive : le nouveau pod doit être prêt avant l'arrêt de l'ancien.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: activity-service}
+  template:
+    metadata:
+      labels: {app: activity-service, version: v1}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "activity-service"
+        dapr.io/app-port: "8080"
+        dapr.io/sidecar-memory-limit: "128Mi"
+        dapr.io/sidecar-cpu-request: "20m"
+    spec:
+      containers:
+        - name: activity-service
+          image: crm/activity-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: PORT, value: "8080"}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg://crm:$(DB_PASSWORD)@activities-db.crm-data.svc.cluster.local:5432/activities"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: "1", memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: activity-service
+  namespace: crm
+  labels: {app: activity-service}
+spec:
+  selector: {app: activity-service}
+  ports: [{name: http, port: 8080, targetPort: http}]

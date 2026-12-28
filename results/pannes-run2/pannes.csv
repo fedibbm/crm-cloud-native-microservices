@@ -1,0 +1,13 @@
+service,panne,essai,mttr_s,indisponibilite_s,requetes_en_echec,codes,redemarrages,arret_s,attente_relance_s,demarrage_s
+customer-service,processus,1,,0.0,0,aucun échec,2,-167.9,1.0,20.0
+customer-service,processus,2,45.3,45.0,180,503,3,0.5,19.0,25.0
+customer-service,processus,3,40.5,40.0,160,503,4,-0.1,21.0,19.0
+customer-service,pod,1,28.0,27.8,111,503,0,,2.0,26.0
+customer-service,pod,2,27.8,27.5,110,503,0,,1.0,27.0
+customer-service,pod,3,28.0,27.8,111,503,0,,2.0,26.0
+activity-service,processus,1,4.8,4.5,18,503,3,0.2,1.0,3.0
+activity-service,processus,2,19.5,19.0,76,503,4,-0.3,17.0,2.0
+activity-service,processus,3,35.3,35.0,140,503,5,-0.4,31.0,4.0
+activity-service,pod,1,5.0,4.5,18,503,0,,2.0,3.0
+activity-service,pod,2,4.3,4.0,16,503,0,,1.0,3.0
+activity-service,pod,3,4.3,4.0,16,503,0,,1.0,3.0

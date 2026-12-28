@@ -1,0 +1,27 @@
+\begin{tikzpicture}
+  \tikzset{topic/.style={base, rounded corners=8pt, fill=white, minimum width=34mm, minimum height=7mm, font=\small\ttfamily},
+           bx/.style={svc, minimum width=36mm, minimum height=12mm}}
+  % Producteurs
+  \node[bx] (cust) at (0,0) {\textbf{customer-service}\\{\footnotesize nouveau client}};
+  \node[bx] (deal) at (5,0) {\textbf{deal-service}\\{\footnotesize affaire passée à Gagnée}};
+  % Sujets
+  \node[topic] (cc) at (0,-2)  {customer-created};
+  \node[topic] (dw) at (5,-2)  {deal-won};
+  \node[topic] (ii) at (10,-2) {invoice-issued};
+  % Abonnés
+  \node[bx] (act)   at (0,-4)    {\textbf{activity-service}\\{\footnotesize appel de bienvenue à J+2}};
+  \node[bx, accent] (inv) at (5,-4) {\textbf{invoice-service}\\{\footnotesize facture, TVA 19 \%}};
+  \node[bx] (notif) at (12.3,-4) {\textbf{notification-service}\\{\footnotesize message dans Redis}};
+
+  \begin{scope}[on background layer]
+    \node[zone, fit={(cc)(ii)($(ii.east)+(2.9,0)$)}] (band) {};
+  \end{scope}
+  \node[zonelabel, anchor=north east] at ($(band.north east)+(-0.15,-0.08)$) {Kafka (via Dapr)};
+
+  \draw[fl] (cust) -- node[lbl, right] {publie} (cc);
+  \draw[fl] (deal) -- node[lbl, right] {publie} (dw);
+  \draw[fl] (cc) -- node[lbl, right] {s'abonne} (act);
+  \draw[fl] (dw) -- node[lbl, right] {s'abonne} (inv);
+  \draw[fl] (inv.east) -| node[lbl, right, pos=0.75] {publie} (ii.south);
+  \draw[fl] (band.south -| notif) -- node[lbl, right] {les 3 sujets} (notif.north);
+\end{tikzpicture}

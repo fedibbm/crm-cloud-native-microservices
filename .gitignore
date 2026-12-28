@@ -1,0 +1,17 @@
+.env
+target/
+__pycache__/
+*.db
+.venv/
+# images brutes de la vidéo (plusieurs centaines de Mo) ; la vidéo finale est docs/video/demo_crm.mp4
+docs/video/brut-*/
+.claude/
+# fichiers intermédiaires LaTeX
+rapport/*.aux
+rapport/*.fdb_latexmk
+rapport/*.fls
+rapport/*.lof
+rapport/*.lot
+rapport/*.log
+rapport/*.out
+rapport/*.toc

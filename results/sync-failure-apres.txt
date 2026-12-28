@@ -1,0 +1,18 @@
+# Panne du lien synchrone deal-service -> customer-service (2026-12-27T22:06:02+01:00)
+client utilisé : 5
+customer-service : 0 pod
+essai 1 : POST /api/deals -> HTTP 503 en 2.37 s
+réponse : {"fields":{},"message":"Le service clients ne répond pas. L'affaire n'a pas été créée ; réessayez dans quelques instants.","timestamp":"2026-12-27T21:06:11.134135163Z","status":503}
+essai 2 : POST /api/deals -> HTTP 503 en 0.08 s
+essai 3 : POST /api/deals -> HTTP 503 en 0.1 s
+essai 4 : POST /api/deals -> HTTP 503 en 0.1 s
+essai 5 : POST /api/deals -> HTTP 503 en 0.07 s
+essai 6 : POST /api/deals -> HTTP 503 en 0.05 s
+essai 7 : POST /api/deals -> HTTP 503 en 0.04 s
+GET /api/deals (lecture, sans appel à customer-service) -> HTTP 200
+customer-service relancé
+
+## Journal du sidecar Dapr de deal-service pendant le test (extrait)
+time="2026-12-27T21:06:09.051015528Z" level=warning msg="Error processing operation endpoint[customer-service, customer-service:customers/5]. Retrying in 500ms…"
+time="2026-12-27T21:06:10.101115346Z" level=warning msg="Error processing operation endpoint[customer-service, customer-service:customers/5]. Retrying in 500ms…"
+time="2026-12-27T21:06:10.603262519Z" level=info msg="Circuit breaker \"customer-service:customers/5\" changed state from closed to open"

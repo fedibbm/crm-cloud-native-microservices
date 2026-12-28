@@ -1,0 +1,20 @@
+\begin{tikzpicture}
+  \tikzset{c/.style={svc, minimum width=33mm, minimum height=11mm}}
+  \node[c, accent, minimum height=22mm] (ctl) at (0,0) {\texttt{control-service}\\{\footnotesize FastAPI}};
+  \node[c] (page) at (0,3.0) {page \texttt{/control/}\\{\footnotesize navigateur de l'administrateur}};
+  \node[c] (gw) at (6.4,0.65) {\texttt{api-gateway}\\{\footnotesize puis les 6 services}};
+  \node[c] (notif) at (6.4,-0.65) {\texttt{notification-service}};
+  \node[c] (k8s) at (-6.4,0.65) {API Kubernetes\\{\footnotesize pods, Deployments}};
+  \node[c] (istio) at (-6.4,-0.65) {ressources Istio};
+  \node[base, align=left, text width=66mm, font=\footnotesize, fill=black!4] (rbac) at (-6.4,-2.6)
+    {\textbf{Role} \texttt{control-service} (espace \texttt{crm})\\
+     pods : lire, supprimer ; Deployments : nombre de pods\\
+     VirtualService : modifier ; AuthorizationPolicy : créer};
+
+  \draw[fl] (page) -- node[lbl, right] {état chaque seconde ; actions avec un jeton ADMIN} (ctl);
+  \draw[fl] (ctl.east |- gw.west) -- node[lbl, above] {activité, 6 req/s} (gw.west);
+  \draw[fl] (notif.west) -- node[lbl, below] {événements reçus} (ctl.east |- notif.west);
+  \draw[fl] (ctl.west |- k8s.east) -- node[lbl, above] {pannes} (k8s.east);
+  \draw[fl] (ctl.west |- istio.east) -- node[lbl, below] {coupure, latence} (istio.east);
+  \draw[lien, dashed] (rbac.north) -- (istio.south);
+\end{tikzpicture}

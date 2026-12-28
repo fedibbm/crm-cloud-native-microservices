@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: crm
+  labels: {app: auth-service, version: v1}
+spec:
+  replicas: 1
+  # Mise à jour progressive : le nouveau pod doit être prêt avant l'arrêt de l'ancien.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: auth-service}
+  template:
+    metadata:
+      labels: {app: auth-service, version: v1}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      containers:
+        - name: auth-service
+          image: crm/auth-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: PORT, value: "8080"}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: crm-jwt, key: secret}}
+            - name: ADMIN_USER
+              valueFrom: {secretKeyRef: {name: crm-users, key: ADMIN_USER}}
+            - name: ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-users, key: ADMIN_PASSWORD}}
+            - name: SALES_USER
+              valueFrom: {secretKeyRef: {name: crm-users, key: SALES_USER}}
+            - name: SALES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-users, key: SALES_PASSWORD}}
+            - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k"}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: crm
+  labels: {app: auth-service}
+spec:
+  selector: {app: auth-service}
+  ports: [{name: http, port: 8080, targetPort: http}]

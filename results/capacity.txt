@@ -1,0 +1,20 @@
+# Capacité (2026-12-28T16:48:44+01:00)
+machine : 8 cœurs, 15854 Mo de mémoire, 3205 Mo disponibles
+nœud kind (vu par Kubernetes) : 8 cœurs, 16234952Ki allouables
+  --------           --------      ------
+  cpu                3040m (38%)   40100m (501%)
+  memory             6466Mi (40%)  13386Mi (84%)
+requêtes d'un pod customer-service : 130m de CPU, 424 Mi de mémoire (3 conteneurs)
+
+N  prêts  démarrage  mémoire customer-service (somme)  mémoire disponible hôte
+1  1      8.7 s     324 Mi                            4629 Mo
+2  2      39.6 s     621 Mi                            4331 Mo
+3  3      35.5 s     933 Mi                            4022 Mo
+4  4      39.9 s     1232 Mi                            3614 Mo
+5  5      35.3 s     1471 Mi                            3319 Mo
+6  6      31.5 s     1830 Mi                            2970 Mo
+7  7      33.3 s     1838 Mi                            3598 Mo
+8  8      20.7 s     2454 Mi                            3398 Mo
+9  9      24.8 s     2763 Mi                            3063 Mo
+10  10      22.7 s     3060 Mi                            2789 Mo
+11  pods non prêts après 240 s :       1 CrashLoopBackOff      10 Running 

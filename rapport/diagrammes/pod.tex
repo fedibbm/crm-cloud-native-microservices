@@ -1,0 +1,25 @@
+\begin{tikzpicture}
+  \tikzset{res/.style={base, minimum height=10mm, align=left, text width=36mm},
+           ctr/.style={svc, minimum width=30mm, minimum height=16mm}}
+  \node[res] (hpa) at (0,2.1)   {\textbf{HPA}\\{\footnotesize 1 à 5 pods, CPU 60 \%}};
+  \node[res] (dep) at (0,0.7)   {\textbf{Deployment}\\{\footnotesize image, sondes, limites}};
+  \node[res] (svc) at (0,-0.7)  {\textbf{Service}\\{\footnotesize ClusterIP, port 8080}};
+  \node[res] (sec) at (0,-2.1)  {\textbf{Secret} \texttt{crm-db}\\{\footnotesize mot de passe en env}};
+
+  \node[ctr] (proxy) at (5.4,0) {\textbf{istio-proxy}\\{\footnotesize Envoy}\\{\footnotesize mTLS, retries}};
+  \node[ctr, accent] (app) at (9.2,0) {\textbf{application}\\{\footnotesize Spring Boot, port 8080}\\{\footnotesize 256 à 512 Mio}};
+  \node[ctr] (dapr) at (13,0) {\textbf{daprd}\\{\footnotesize Dapr, port 3500}\\{\footnotesize publie, s'abonne}};
+  \draw[fl] (proxy) -- (app);
+  \draw[fl] (app) -- (dapr);
+
+  \begin{scope}[on background layer]
+    \node[zone, fit={(proxy)(dapr)($(proxy.north)+(0,1.35)$)($(proxy.south)+(0,-1.55)$)}] (pod) {};
+  \end{scope}
+  \node[zonelabel, anchor=north east] at ($(pod.north east)+(-0.15,-0.08)$) {pod \texttt{customer-service} (3 conteneurs)};
+  \node[zonelabel, anchor=south west] at ($(pod.south west)+(0.15,0.1)$) {istio-proxy et daprd ajoutés par injection à la création du pod};
+
+  \foreach \r in {hpa,dep,svc,sec} \draw[fl] (\r.east) -- (pod.west |- \r.east);
+  \draw[fl] ($(proxy.north)+(0,2.4)$) node[lbl, above] {trafic entrant (mTLS)} -- (proxy.north);
+  \node[base, minimum width=30mm, minimum height=8mm] (kafka) at (13,-3.6) {Kafka (\texttt{crm-data})};
+  \draw[fl] (dapr.south) -- (kafka.north);
+\end{tikzpicture}

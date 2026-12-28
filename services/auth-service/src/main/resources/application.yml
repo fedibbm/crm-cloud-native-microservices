@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8085}
+spring:
+  application:
+    name: auth-service
+crm:
+  jwt:
+    # Secret HMAC partagé avec la passerelle (au moins 32 octets). En Kubernetes : Secret "crm-jwt".
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    ttl-minutes: ${JWT_TTL_MINUTES:60}
+  # Comptes de démonstration : identifiants dans .env (voir .env.example), jamais dans le code.
+  users:
+    - username: ${ADMIN_USER:admin}
+      password: ${ADMIN_PASSWORD:}
+      role: ADMIN
+    - username: ${SALES_USER:commercial}
+      password: ${SALES_PASSWORD:}
+      role: SALES
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  swagger-ui:
+    path: /docs

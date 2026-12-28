@@ -1,0 +1,45 @@
+\begin{tikzpicture}
+  % Services métier (suffixe -service omis)
+  \node[svc] (s0) at (0,0)     {\textbf{customer}\\{\footnotesize Spring Boot}};
+  \node[svc] (s1) at (2.65,0)  {\textbf{deal}\\{\footnotesize Spring Boot}};
+  \node[svc] (s2) at (5.3,0)   {\textbf{product}\\{\footnotesize Spring Boot}};
+  \node[svc] (s3) at (7.95,0)  {\textbf{invoice}\\{\footnotesize Spring Boot}};
+  \node[svc] (s4) at (10.6,0)  {\textbf{activity}\\{\footnotesize FastAPI}};
+  \node[svc] (s5) at (13.25,0) {\textbf{notification}\\{\footnotesize FastAPI}};
+
+  % Bases
+  \node[bdd] (d0) at (0,-2.5)     {customers};
+  \node[bdd] (d1) at (2.65,-2.5)  {deals};
+  \node[bdd] (d2) at (5.3,-2.5)   {products};
+  \node[bdd] (d3) at (7.95,-2.5)  {invoices};
+  \node[bdd] (d4) at (10.6,-2.5)  {activities};
+  \node[bdd] (d5) at (13.25,-2.5) {Redis};
+  \foreach \i in {0,...,5} \draw[fl] (s\i.south) -- (d\i.north);
+
+  \node[base, minimum width=155mm, minimum height=8mm] (kafka) at (6.625,-4.1)
+    {\textbf{Kafka 3.8} \quad sujets \texttt{customer-created}, \texttt{deal-won}, \texttt{invoice-issued}
+     \quad {\footnotesize(via les sidecars Dapr)}};
+
+  % Couche d'entrée
+  \node[svc] (webui) at (2.65,2.1)  {\textbf{web-ui}\\{\footnotesize nginx}};
+  \node[svc, minimum width=30mm] (gw) at (6.625,2.1) {\textbf{api-gateway}\\{\footnotesize vérification du JWT}};
+  \node[svc] (auth) at (10.6,2.1)   {\textbf{auth-service}\\{\footnotesize émission du JWT}};
+  \node[svc, accent, minimum width=42mm] (ing) at (6.625,3.9) {\textbf{Passerelle d'entrée Istio}\\{\footnotesize\texttt{localhost:8088}}};
+  \node[base, minimum width=30mm, minimum height=8mm] (nav) at (6.625,5.4) {Navigateur};
+
+  \draw[fl] (nav) -- (ing);
+  \draw[fl] (ing) -- node[lbl, right] {\texttt{/api/}} (gw);
+  \draw[fl] (ing.west) -| node[lbl, above, pos=0.25] {\texttt{/}} (webui.north);
+  \draw[fl] (gw) -- node[lbl, above] {login} (auth);
+  \draw[lien] (gw.south) -- ++(0,-0.5) coordinate (b);
+  \draw[lien] (s0 |- b) -- (s5 |- b);
+  \foreach \i in {0,...,5} \draw[fl] (s\i |- b) -- (s\i.north);
+
+  % Espaces de noms
+  \begin{scope}[on background layer]
+    \node[zone, fit={(webui)(auth)(s0)(s5)($(s5.south)+(0,-0.45)$)}] (crm) {};
+    \node[zonepointillee, fit={(d0)(d5)(kafka)($(kafka.south)+(0,-0.45)$)}] (data) {};
+  \end{scope}
+  \node[zonelabel, anchor=north east, align=right] at ($(crm.north east)+(-0.15,-0.12)$) {espace \texttt{crm}\\mTLS STRICT};
+  \node[zonelabel, anchor=south east] at ($(data.south east)+(-0.15,0.1)$) {espace \texttt{crm-data} : hors maillage};
+\end{tikzpicture}

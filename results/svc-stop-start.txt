@@ -1,0 +1,30 @@
+# Exploitation : arrêt et démarrage de chaque service (2026-12-27T22:07:21+01:00)
+SERVICE                PRÊTS   VOULUS   IMAGE
+activity-service       1       1        crm/activity-service:1.0.0
+api-gateway            1       1        crm/api-gateway:1.0.0
+auth-service           1       1        crm/auth-service:1.0.0
+customer-service       1       1        crm/customer-service:1.0.0
+deal-service           1       1        crm/deal-service:1.1.0
+invoice-service        1       1        crm/invoice-service:1.0.0
+notification-service   1       1        crm/notification-service:1.0.0
+product-service        1       1        crm/product-service:1.0.0
+web-ui                 1       1        crm/web-ui:1.0.0
+
+POD                                     CONTENEURS       REDÉMARRAGES
+activity-service-6464cfd48d-2vp5r       true,true,true   0
+api-gateway-5c49d9769c-bclnr            true,true        0
+auth-service-65dc6684df-4rzbh           true,true        0
+customer-service-6dcb65c95b-lkgdt       true,true,true   0
+deal-service-594ff7b7ff-p5b9k           true,true,true   3
+invoice-service-dd44ddf9b-z4mwh         true,true,true   1
+notification-service-7d899dd886-l2d22   true,true,true   0
+product-service-7955d457f6-lrsfq        true,true,true   2
+web-ui-785cbd75c5-5btld                 true,true        0
+
+notification-service arrêté en 6.0 s
+notification-service démarré (1 pod prêt) en 4.1 s
+activity-service arrêté en 5.9 s
+activity-service démarré (1 pod prêt) en 4.1 s
+product-service arrêté en 5.9 s
+product-service démarré (1 pod prêt) en 18.6 s
+product-service redémarré en 18.6 s

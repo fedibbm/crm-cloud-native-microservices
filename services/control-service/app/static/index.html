@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cassez mon CRM : salle de contrôle</title>
+<style>
+  :root { --main:#0d3b6e; --ev:#c2410c; --ok:#1d7a44; --ko:#b3261e; --warn:#b7791f; --ink:#15191f; --muted:#5b6573; --line:#d3dae5; --bg:#f4f6f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Source Serif 4", Georgia, serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:baseline; gap:18px; padding:14px 22px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:24px; color:var(--main); }
+  header span { color:var(--muted); font-size:15px; }
+  main { display:grid; grid-template-columns: 1fr 380px; gap:16px; padding:16px 22px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { font-family: inherit; }
+  .mono { font-family: "Source Code Pro", ui-monospace, monospace; }
+  h2 { font-size:17px; margin:0 0 10px; color:var(--main); }
+  label { font-size:14px; color:var(--muted); }
+  select, button, input { font: inherit; font-size:15px; }
+  select, input { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; margin:4px 0 10px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  button { padding:8px 12px; border-radius:6px; border:1px solid var(--main); background:#fff; color:var(--main); cursor:pointer; }
+  button.danger { border-color:var(--ko); color:var(--ko); }
+  button.fix { border-color:var(--ok); color:var(--ok); }
+  button.solid { background:var(--main); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; background:var(--main); color:#fff; padding:6px 8px; font-weight:600; }
+  td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#f2f5fa; }
+  .live { color:var(--ko); font-weight:700; }
+  .done { color:var(--ok); font-weight:700; }
+  #feed { list-style:none; margin:0; padding:0; max-height:170px; overflow:auto; font-size:14px; }
+  #feed li { padding:5px 0; border-bottom:1px solid var(--line); }
+  #feed b { color:var(--ev); font-family:"Source Code Pro", monospace; font-weight:600; }
+  #msg { min-height:20px; font-size:14px; color:var(--ko); }
+  #login { max-width:380px; margin:80px auto; }
+  .legend { display:flex; gap:16px; font-size:14px; color:var(--muted); margin-top:8px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<header><h1>Cassez mon CRM</h1><span>Salle de contrôle : le trafic réel, des pannes réelles, la réparation mesurée</span></header>
+
+<div id="login" class="card" hidden>
+  <h2>Connexion administrateur</h2>
+  <label>Identifiant</label><input id="u" autocomplete="username">
+  <label>Mot de passe</label><input id="p" type="password" autocomplete="current-password">
+  <button class="solid" onclick="login()">Se connecter</button>
+  <p id="lmsg" style="color:var(--ko);font-size:14px"></p>
+</div>
+
+<main id="app" hidden>
+  <section class="card">
+    <svg id="map" viewBox="0 0 1500 760" aria-label="Carte du CRM en direct"></svg>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>réponse 2xx</span>
+      <span><i style="background:var(--ko)"></i>erreur ou délai dépassé</span>
+      <span><i style="background:var(--warn)"></i>réponse lente (plus d'1 s)</span>
+      <span><i style="background:var(--ev)"></i>événement Kafka (vu par notification-service)</span>
+      <span>Points sous chaque service : ses pods (vert prêt, gris démarrage, rouge arrêt)</span>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card" style="margin-bottom:14px">
+      <h2>Provoquer une panne</h2>
+      <label>Service visé</label>
+      <select id="svc">
+        <option>customer-service</option><option>deal-service</option><option>product-service</option>
+        <option>invoice-service</option><option>activity-service</option><option>notification-service</option>
+      </select>
+      <div class="row">
+        <button class="danger" onclick="act('kill')">Supprimer un pod</button>
+        <button class="danger" onclick="act('stop')">Arrêter</button>
+        <button class="fix" onclick="act('start')">Relancer</button>
+      </div>
+      <label>Réseau (Istio)</label>
+      <div class="row">
+        <button class="danger" id="bcut" onclick="act(faults.coupure ? 'uncut' : 'cut', null)">Couper deal → customer</button>
+        <button class="danger" id="bdelay" onclick="act(faults.latence ? 'undelay' : 'delay', null)">Latence 3 s sur customer</button>
+      </div>
+      <div class="row">
+        <button class="fix solid" onclick="act('repair', null)">Tout réparer</button>
+        <button id="bsim" onclick="act('simulation', null)">Simulation : marche</button>
+      </div>
+      <div id="msg"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>Pannes et temps de réparation</h2>
+      <table><thead><tr><th>Panne</th><th>Service</th><th>Durée</th><th>Erreurs</th></tr></thead>
+        <tbody id="inc"><tr><td colspan="4" style="color:var(--muted)">Aucune panne provoquée pour l'instant.</td></tr></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Événements reçus</h2>
+      <ul id="feed"></ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('crm-token');
+let since = 0, faults = {coupure:false, latence:false};
+
+// --- positions sur la carte
+const SVCS = ['customer-service','deal-service','product-service','invoice-service','activity-service','notification-service'];
+const X = {}; SVCS.forEach((s, i) => X[s] = 135 + i * 246);
+const Y_SVC = 330, Y_DB = 520, Y_K = 668, X_GW = 750, Y_GW = 170;
+const DB = {'customer-service':'customers','deal-service':'deals','product-service':'products','invoice-service':'invoices','activity-service':'activities','notification-service':'Redis'};
+const TECH = {'customer-service':'Spring Boot','deal-service':'Spring Boot','product-service':'Spring Boot','invoice-service':'Spring Boot','activity-service':'FastAPI','notification-service':'FastAPI'};
+
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || $('map')).appendChild(e); return e; }
+function txt(x, y, s, attrs) { const t = el('text', Object.assign({x, y, 'text-anchor':'middle', 'font-size':20}, attrs || {})); t.textContent = s; return t; }
+
+function drawMap() {
+  const m = $('map');
+  el('rect', {x:10, y:115, width:1480, height:330, rx:14, fill:'#f4f7fb', stroke:'#b9c6d8', 'stroke-dasharray':'8 6'});
+  txt(1475, 140, 'espace crm · mTLS STRICT', {'text-anchor':'end', 'font-size':17, 'font-style':'italic', fill:'#5b6573'});
+  el('rect', {x:10, y:470, width:1480, height:275, rx:14, fill:'#faf5ea', stroke:'#dccba3', 'stroke-dasharray':'8 6'});
+  txt(1475, 735, 'espace crm-data (hors maillage)', {'text-anchor':'end', 'font-size':17, 'font-style':'italic', fill:'#5b6573'});
+  // simulation et passerelle
+  el('rect', {x:600, y:20, width:300, height:56, rx:8, fill:'#fff', stroke:'#0d3b6e', 'stroke-width':2.5});
+  txt(750, 47, 'Activité simulée', {'font-weight':700}); txt(750, 68, 'control-service', {'font-size':16, fill:'#5b6573', class:'mono'});
+  el('path', {d:`M750 76 V${Y_GW-30}`, stroke:'#0d3b6e', 'stroke-width':2.5, fill:'none'});
+  el('rect', {x:X_GW-140, y:Y_GW-30, width:280, height:60, rx:8, fill:'#fff', stroke:'#0d3b6e', 'stroke-width':3.5});
+  txt(X_GW, Y_GW-2, 'api-gateway', {class:'mono'}); txt(X_GW, Y_GW+20, 'vérifie le JWT', {'font-size':16, fill:'#5b6573'});
+  el('path', {d:`M${X_GW} ${Y_GW+30} V255 M${X[SVCS[0]]} 255 H${X[SVCS[5]]}`, stroke:'#0d3b6e', 'stroke-width':2.5, fill:'none'});
+  SVCS.forEach(s => el('path', {d:`M${X[s]} 255 V${Y_SVC-45}`, stroke:'#0d3b6e', 'stroke-width':2.5, fill:'none'}));
+  // lien synchrone deal -> customer (invocation Dapr)
+  el('path', {id:'sync', d:`M${X['deal-service']-60} ${Y_SVC+45} C${X['deal-service']-60} ${Y_SVC+100} ${X['customer-service']+60} ${Y_SVC+100} ${X['customer-service']+60} ${Y_SVC+45}`, stroke:'#0d3b6e', 'stroke-width':2.5, fill:'none', 'stroke-dasharray':'7 5'});
+  el('text', {id:'synclbl', x:(X['deal-service']+X['customer-service'])/2, y:Y_SVC+82, 'text-anchor':'middle', 'font-size':16, fill:'#0d3b6e'}).textContent = 'via Dapr';
+  // services
+  SVCS.forEach(s => {
+    el('rect', {id:'box-'+s, x:X[s]-110, y:Y_SVC-45, width:220, height:90, rx:9, fill:'#fff', stroke:'#0d3b6e', 'stroke-width':2.5});
+    txt(X[s], Y_SVC-18, s.replace('-service',''), {class:'mono', 'font-weight':700});
+    txt(X[s], Y_SVC+4, TECH[s], {'font-size':16, fill:'#5b6573'});
+    el('text', {id:'st-'+s, x:X[s], y:Y_SVC+26, 'text-anchor':'middle', 'font-size':15, fill:'#5b6573'});
+    el('g', {id:'pods-'+s});
+    el('text', {id:'badge-'+s, x:X[s]+104, y:Y_SVC-52, 'text-anchor':'end', 'font-size':16, 'font-weight':700, fill:'#b3261e'});
+    el('path', {d:`M${X[s]} ${Y_SVC+45} V${Y_DB-28}`, stroke:'#7a5c1e', 'stroke-width':2.5});
+    el('rect', {x:X[s]-80, y:Y_DB-28, width:160, height:56, rx:14, fill:'#fff', stroke:'#7a5c1e', 'stroke-width':2.5});
+    txt(X[s], Y_DB+6, DB[s], {class:'mono', 'font-size':18});
+    if (s !== 'product-service') el('path', {d:`M${X[s]+95} ${Y_SVC+45} V${Y_K-24}`, stroke:'#c2410c', 'stroke-width':2, 'stroke-dasharray':'6 6'});
+  });
+  el('rect', {x:30, y:Y_K-24, width:1440, height:50, rx:10, fill:'#fdeee5', stroke:'#c2410c', 'stroke-width':2.5});
+  txt(60, Y_K+8, 'Kafka', {'text-anchor':'start', 'font-weight':700, fill:'#c2410c'});
+  el('text', {id:'pending', x:1450, y:Y_K+8, 'text-anchor':'end', 'font-size':18, fill:'#15191f'});
+  el('g', {id:'dots'});
+}
+
+// --- points animés le long d'un chemin
+function fly(points, color, ms) {
+  const c = el('circle', {r:8, fill:color, stroke:'#fff', 'stroke-width':2}, $('dots'));
+  const segs = []; let total = 0;
+  for (let i = 1; i < points.length; i++) { const d = Math.hypot(points[i][0]-points[i-1][0], points[i][1]-points[i-1][1]); segs.push(d); total += d; }
+  const t0 = performance.now();
+  function step(now) {
+    let k = Math.min(1, (now - t0) / ms) * total, i = 0;
+    while (i < segs.length - 1 && k > segs[i]) { k -= segs[i]; i++; }
+    const f = segs[i] ? k / segs[i] : 1, a = points[i], b = points[i+1];
+    c.setAttribute('cx', a[0] + (b[0]-a[0]) * f); c.setAttribute('cy', a[1] + (b[1]-a[1]) * f);
+    if (now - t0 < ms) requestAnimationFrame(step); else c.remove();
+  }
+  requestAnimationFrame(step);
+}
+function colorOf(r) { if (r.code !== 200 && r.code !== 201) return '#b3261e'; return r.ms > 1000 ? '#b7791f' : '#1d7a44'; }
+function showRequest(r) {
+  if (!X[r.svc]) return;
+  fly([[750,76],[X_GW,Y_GW-30],[X_GW,Y_GW+30],[X_GW,255],[X[r.svc],255],[X[r.svc],Y_SVC-45]], colorOf(r), 900);
+  if (r.svc === 'deal-service' && r.path === 'POST /deals')
+    setTimeout(() => fly([[X['deal-service']-60,Y_SVC+45],[X['deal-service']-60,Y_SVC+90],[X['customer-service']+60,Y_SVC+90],[X['customer-service']+60,Y_SVC+45]], colorOf(r), 700), 600);
+}
+const ROUTES = {'deal-won':['deal-service',['invoice-service','notification-service']],
+                'invoice-issued':['invoice-service',['notification-service']],
+                'customer-created':['customer-service',['activity-service','notification-service']]};
+function showEvent(e) {
+  const r = ROUTES[e.topic]; if (!r) return;
+  r[1].forEach(dst => fly([[X[r[0]]+95,Y_SVC+45],[X[r[0]]+95,Y_K],[X[dst]+95,Y_K],[X[dst]+95,Y_SVC+45]], '#c2410c', 1800));
+  const li = document.createElement('li'); li.innerHTML = `<b>${e.topic}</b> ${e.message}`; $('feed').prepend(li);
+  while ($('feed').children.length > 30) $('feed').lastChild.remove();
+}
+
+// --- état du cluster
+function paint(s) {
+  faults = s.pannes;
+  SVCS.forEach(name => {
+    const v = s.services[name], ready = v.pods.filter(p => p.state === 'prêt').length;
+    const bad = ready === 0 || (v.succes !== null && v.succes < 50), warn = !bad && v.succes !== null && v.succes < 95;
+    $('box-'+name).setAttribute('stroke', bad ? '#b3261e' : warn ? '#b7791f' : '#0d3b6e');
+    $('box-'+name).setAttribute('fill', bad ? '#fbeaea' : '#fff');
+    $('st-'+name).textContent = v.req_10s ? `${v.succes} % · ${v.ms_med} ms` : (ready ? 'en attente de trafic' : 'aucun pod prêt');
+    const g = $('pods-'+name); g.innerHTML = '';
+    v.pods.forEach((p, i) => el('circle', {cx: X[name] - (v.pods.length-1)*11 + i*22, cy: Y_SVC+60, r:7,
+      fill: p.state === 'prêt' ? '#1d7a44' : p.state === 'arrêt' ? '#b3261e' : '#9aa3ad'}, g));
+    $('badge-'+name).textContent = '';
+  });
+  if (faults.latence) $('badge-customer-service').textContent = '+3 s';
+  $('sync').setAttribute('stroke', faults.coupure ? '#b3261e' : '#0d3b6e');
+  $('synclbl').textContent = faults.coupure ? '✂ coupé' : 'via Dapr';
+  $('synclbl').setAttribute('fill', faults.coupure ? '#b3261e' : '#0d3b6e');
+  $('bcut').textContent = faults.coupure ? 'Rétablir deal → customer' : 'Couper deal → customer';
+  $('bcut').className = faults.coupure ? 'fix' : 'danger';
+  $('bdelay').textContent = faults.latence ? 'Retirer la latence' : 'Latence 3 s sur customer';
+  $('bdelay').className = faults.latence ? 'fix' : 'danger';
+  $('bsim').textContent = 'Simulation : ' + (s.simulation ? 'marche' : 'arrêt');
+  const p = s.attente_facture;
+  $('pending').textContent = p.n ? `${p.n} affaire${p.n>1?'s':''} gagnée${p.n>1?'s':''} en attente de facture (la plus ancienne : ${p.plus_ancienne_s} s)` : 'aucune affaire gagnée en attente de facture';
+  // incidents
+  const rows = s.incidents.slice().reverse().map(i => {
+    const d = i.en_cours ? `<span class="live">${(s.t - i.debut).toFixed(0)} s…</span>` : `<span class="done">${(i.repare - i.debut).toFixed(1)} s</span>`;
+    return `<tr><td>${i.action}</td><td class="mono">${i.service.replace('-service','')}</td><td>${d}</td><td>${i.erreurs}</td></tr>`;
+  });
+  if (rows.length) $('inc').innerHTML = rows.join('');
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({headers:{'Authorization':'Bearer '+token, 'Content-Type':'application/json'}}, opts || {}));
+  if (r.status === 401 || r.status === 403) { showLogin((await r.json()).detail); throw new Error('auth'); }
+  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  return r.json();
+}
+async function poll() {
+  try {
+    const s = await api('/control/api/state?since=' + since);
+    since = s.t - 0.01;
+    s.requetes.forEach((r, i) => setTimeout(() => showRequest(r), Math.min(i * 60, 900)));
+    s.evenements.forEach(showEvent);
+    paint(s);
+    if ($('msg').textContent.startsWith('Salle de contrôle injoignable')) $('msg').textContent = '';
+  } catch (e) { if (e.message !== 'auth') $('msg').textContent = 'Salle de contrôle injoignable, nouvel essai…'; }
+  setTimeout(poll, 1000);
+}
+async function act(type, service) {
+  $('msg').textContent = '';
+  try { await api('/control/api/action', {method:'POST', body: JSON.stringify({type, service: service === null ? null : $('svc').value})}); }
+  catch (e) { if (e.message !== 'auth') $('msg').textContent = e.message; }
+}
+function showLogin(m) { $('app').hidden = true; $('login').hidden = false; $('lmsg').textContent = m || ''; }
+async function login() {
+  const r = await fetch('/api/auth/login', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username: $('u').value, password: $('p').value})});
+  if (!r.ok) { $('lmsg').textContent = 'Identifiant ou mot de passe incorrect.'; return; }
+  token = (await r.json()).accessToken; sessionStorage.setItem('crm-token', token); start();
+}
+function start() { $('login').hidden = true; $('app').hidden = false; poll(); }
+drawMap();
+if (token) start(); else showLogin();
+</script>
+</body>
+</html>

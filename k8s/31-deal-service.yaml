@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deal-service
+  namespace: crm
+  labels: {app: deal-service, version: v1}
+spec:
+  replicas: 1
+  # Mise à jour progressive : le nouveau pod doit être prêt avant l'arrêt de l'ancien.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: deal-service}
+  template:
+    metadata:
+      labels: {app: deal-service, version: v1}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "deal-service"
+        dapr.io/app-port: "8080"
+        dapr.io/sidecar-memory-limit: "128Mi"
+        dapr.io/sidecar-cpu-request: "20m"
+    spec:
+      containers:
+        - name: deal-service
+          image: crm/deal-service:1.1.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: PORT, value: "8080"}
+            - {name: DB_URL, value: "jdbc:postgresql://deals-db.crm-data.svc.cluster.local:5432/deals"}
+            - {name: DB_USER, value: crm}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: CUSTOMER_SERVICE_URL, value: "http://localhost:3500/v1.0/invoke/customer-service/method"}
+            - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k"}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deal-service
+  namespace: crm
+  labels: {app: deal-service}
+spec:
+  selector: {app: deal-service}
+  ports: [{name: http, port: 8080, targetPort: http}]

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Sahel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="login" class="login" hidden>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <h1>CRM Sahel</h1>
+    <p class="muted">Clients, affaires et factures de l'équipe commerciale.</p>
+    <label for="login-user">Identifiant</label>
+    <input id="login-user" name="username" required autocomplete="username">
+    <label for="login-pass">Mot de passe</label>
+    <input id="login-pass" name="password" type="password" required autocomplete="current-password">
+    <p id="login-error" class="error" role="alert" hidden></p>
+    <button type="submit">Se connecter</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <strong class="brand">CRM Sahel</strong>
+    <nav id="tabs">
+      <a href="#tableau" data-view="tableau">Tableau de bord</a>
+      <a href="#clients" data-view="clients">Clients</a>
+      <a href="#affaires" data-view="affaires">Affaires</a>
+      <a href="#factures" data-view="factures">Factures</a>
+      <a href="#activites" data-view="activites">Activités</a>
+    </nav>
+    <button id="logout" class="ghost">Se déconnecter</button>
+  </header>
+
+  <main>
+    <!-- Tableau de bord -->
+    <section data-page="tableau">
+      <div class="hero">
+        <div>
+          <h1 id="hero-title">Pipeline commercial</h1>
+          <p id="hero-sub" class="muted"></p>
+        </div>
+        <div class="figure">
+          <span class="figure-label">Gagné ce mois</span>
+          <span id="won-total" class="figure-value">0,000 TND</span>
+        </div>
+      </div>
+      <div id="pipeline" class="pipeline" aria-label="Montant des affaires par étape"></div>
+      <div class="cols">
+        <div>
+          <h2>À faire</h2>
+          <ul id="todo" class="list"></ul>
+        </div>
+        <div>
+          <h2>Derniers événements</h2>
+          <ul id="feed" class="list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clients -->
+    <section data-page="clients" hidden>
+      <div class="bar">
+        <h1>Clients</h1>
+        <input id="customer-search" type="search" placeholder="Nom ou entreprise" aria-label="Rechercher un client">
+      </div>
+      <form id="customer-form" class="inline-form">
+        <input id="c-name" placeholder="Nom complet" required aria-label="Nom complet">
+        <input id="c-email" type="email" placeholder="E-mail" required aria-label="E-mail">
+        <input id="c-phone" placeholder="Téléphone" aria-label="Téléphone">
+        <input id="c-company" placeholder="Entreprise" aria-label="Entreprise">
+        <input id="c-city" placeholder="Ville" aria-label="Ville">
+        <button type="submit">Créer le client</button>
+      </form>
+      <p id="customer-error" class="error" role="alert" hidden></p>
+      <div class="scroll"><table class="stack"><thead><tr><th>Nom</th><th>Entreprise</th><th>Ville</th><th>E-mail</th><th>Téléphone</th></tr></thead><tbody id="customers"></tbody></table></div>
+    </section>
+
+    <!-- Affaires -->
+    <section data-page="affaires" hidden>
+      <div class="bar"><h1>Affaires</h1></div>
+      <form id="deal-form" class="inline-form">
+        <select id="d-customer" required aria-label="Client"></select>
+        <input id="d-title" placeholder="Intitulé de l'affaire" required aria-label="Intitulé">
+        <input id="d-amount" type="number" min="1" step="0.001" placeholder="Montant HT (TND)" required aria-label="Montant hors taxes">
+        <button type="submit">Ouvrir l'affaire</button>
+      </form>
+      <p id="deal-error" class="error" role="alert" hidden></p>
+      <div id="board" class="board"></div>
+    </section>
+
+    <!-- Factures -->
+    <section data-page="factures" hidden>
+      <div class="bar"><h1>Factures</h1><p class="muted">Créées automatiquement quand une affaire passe à « Gagnée ».</p></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>TTC</th><th>Échéance</th><th>Statut</th><th></th></tr></thead><tbody id="invoices"></tbody></table></div>
+    </section>
+
+    <!-- Activités -->
+    <section data-page="activites" hidden>
+      <div class="bar"><h1>Activités</h1></div>
+      <form id="activity-form" class="inline-form">
+        <select id="a-customer" required aria-label="Client"></select>
+        <select id="a-kind" aria-label="Type">
+          <option value="CALL">Appel</option><option value="MEETING">Rendez-vous</option>
+          <option value="EMAIL">E-mail</option><option value="TASK">Tâche</option>
+        </select>
+        <input id="a-subject" placeholder="Objet" required aria-label="Objet">
+        <input id="a-due" type="datetime-local" required aria-label="Échéance">
+        <button type="submit">Planifier</button>
+      </form>
+      <ul id="activities" class="list"></ul>
+    </section>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

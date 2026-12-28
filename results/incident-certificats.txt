@@ -1,0 +1,22 @@
+# Incident du 27 décembre 2026 : certificats mTLS expirés
+constat : 2026-12-27T20:53:29+00:00, GET / et POST /api/auth/login -> HTTP 503 depuis localhost:8088
+
+## Journal du proxy de l'entrée (extrait)
+[2026-12-27T20:52:46.947Z] "POST /api/auth/login HTTP/1.1" 503 URX,UF upstream_reset_before_response_started{remote_connection_failure|TLS_error:|268435581:SSL_routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED:TLS_error_end} - "TLS_error:|268435581:SSL_routi
+
+## Certificats de charge de travail (istioctl proxy-config secret)
+deploy/istio-ingressgateway -n istio-system : certificat valide=false, expiré le 2026-12-26T21:12:07Z
+deploy/web-ui -n crm : certificat valide=false, expiré le 2026-12-26T21:29:35Z
+deploy/api-gateway -n crm : certificat valide=false, expiré le 2026-12-26T21:11:51Z
+deploy/customer-service -n crm : certificat valide=false, expiré le 2026-12-26T21:11:59Z
+
+## Trou dans les journaux du proxy web-ui (machine en veille)
+2026-12-26T16:57:07.405281Z	info	xdsproxy	connected to delta
+2026-12-27T17:05:48.944640Z	info	xdsproxy	connected to delta
+
+## Réparation
+procédure : tools/renew_mesh.sh (journal complet : results/renew-mesh.txt)
+premier certificat expiré : 2026-12-26T21:11:51Z (api-gateway)
+panne constatée : 2026-12-27T20:52:41Z (premier 503 dans le journal de l'entrée)
+service rétabli : 221.9 s après le début de la réparation (2026-12-27T20:53:51Z)
+cause probable : la machine est restée en veille du 26 décembre 16:57 au 27 décembre 17:05 (UTC) ; le renouvellement prévu des certificats (durée de vie 24 h) n'a pas eu lieu pendant la veille.

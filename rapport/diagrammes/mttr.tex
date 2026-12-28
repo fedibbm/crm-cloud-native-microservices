@@ -1,0 +1,25 @@
+\begin{tikzpicture}
+  \begin{axis}[
+      xbar stacked, bar width=10pt,
+      width=0.78\textwidth, height=6.4cm,
+      xmin=0, xmax=52, xlabel={secondes, de la panne à la première réponse 200},
+      ytick={0,...,5}, y dir=reverse,
+      yticklabels={{customer, plantage isolé}, {customer, plantages rapprochés}, {customer, pod supprimé}, {activity, plantage isolé}, {activity, plantages rapprochés}, {activity, pod supprimé}},
+      yticklabel style={font=\footnotesize},
+      xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
+      xmajorgrids, grid style={black!12},
+      axis lines*=left, enlarge y limits=0.12,
+      legend style={font=\footnotesize, draw=none, legend columns=3, /tikz/every even column/.append style={column sep=10pt}, at={(0.5,-0.27)}, anchor=north},
+      legend cell align=left]
+    \addplot[fill=black!22, draw=black!60] table[x=attente, y=cas, col sep=comma] {donnees/mttr.csv};
+    \addplot[fill=headerblue, draw=headerblue] table[x=demarrage, y=cas, col sep=comma] {donnees/mttr.csv};
+    \addplot[fill=black!6, draw=black!45] table[x=reste, y=cas, col sep=comma] {donnees/mttr.csv};
+    \legend{attente avant relance, démarrage jusqu'à prêt, arrêt et routage}
+    \node[font=\footnotesize, anchor=west] at (axis cs:18.0,0) {18,0~s};
+    \node[font=\footnotesize, anchor=west] at (axis cs:42.9,1) {42,9~s};
+    \node[font=\footnotesize, anchor=west] at (axis cs:27.9,2) {27,9~s};
+    \node[font=\footnotesize, anchor=west] at (axis cs:4.8,3) {4,8~s};
+    \node[font=\footnotesize, anchor=west] at (axis cs:27.4,4) {27,4~s};
+    \node[font=\footnotesize, anchor=west] at (axis cs:4.5,5) {4,5~s};
+  \end{axis}
+\end{tikzpicture}

@@ -1,0 +1,2 @@
+service,panne,essai,mttr_s,indisponibilite_s,requetes_en_echec,codes,redemarrages,arret_s,attente_relance_s,demarrage_s
+customer-service,processus,1,18.0,17.8,71,503,1,0.1,0.0,17.0

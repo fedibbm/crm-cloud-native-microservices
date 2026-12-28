@@ -1,0 +1,7 @@
+# Panne du lien synchrone deal-service -> customer-service (2026-12-27T21:57:45+01:00)
+client utilisé : 5
+customer-service : 0 pod
+POST /api/deals -> HTTP 400 en 1.17 s
+réponse : {"timestamp":"2026-12-27T20:57:52.030756179Z","status":400,"message":"Le client 5 n'existe pas","fields":{}}
+GET /api/deals (lecture, sans appel à customer-service) -> HTTP 200
+customer-service relancé

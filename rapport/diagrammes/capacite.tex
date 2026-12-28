@@ -1,0 +1,20 @@
+\begin{tikzpicture}
+  \begin{axis}[
+      xbar, bar width=12pt, bar shift=0pt, clip=false,
+      width=0.72\textwidth, height=4.6cm,
+      xmin=0, xmax=28, xlabel={nombre de pods \texttt{customer-service}},
+      ytick={0,1,2}, y dir=reverse,
+      yticklabels={{requêtes Kubernetes (ordonnanceur)}, {mémoire réelle du poste (estimation)}, {connexions PostgreSQL (mesuré)}},
+      yticklabel style={font=\footnotesize, align=right},
+      xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
+      xmajorgrids, grid style={black!12},
+      axis lines*=left, enlarge y limits=0.3]
+    \addplot[fill=black!15, draw=black!55] coordinates {(24,0) (16,1)};
+    \addplot[fill=headerblue, draw=headerblue] coordinates {(10,2)};
+    \node[font=\footnotesize, anchor=west] at (axis cs:24,0) {24};
+    \node[font=\footnotesize, anchor=west] at (axis cs:16,1) {16 environ};
+    \node[font=\footnotesize, anchor=west] at (axis cs:10,2) {10 : le 11\textsuperscript{e} pod plante};
+    \draw[dashed, line width=0.8pt, draw=black!70] (axis cs:5,-0.6) -- (axis cs:5,2.6);
+    \node[font=\footnotesize, anchor=south] at (axis cs:5,-0.6) {maximum de l'HPA : 5};
+  \end{axis}
+\end{tikzpicture}

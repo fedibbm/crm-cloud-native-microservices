@@ -1,0 +1,17 @@
+% Styles communs des schémas TikZ du rapport.
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,shapes.geometric,shapes.multipart}
+\tikzset{
+  base/.style={draw=black!75, line width=0.5pt, rounded corners=1.5pt, fill=white,
+               align=center, inner sep=3pt, font=\small},
+  svc/.style={base, minimum width=23mm, minimum height=11mm},
+  accent/.style={fill=black!8},
+  bdd/.style={draw=black!75, line width=0.5pt, cylinder, shape border rotate=90,
+              aspect=0.2, fill=black!4, minimum width=20mm, minimum height=10mm,
+              align=center, font=\small},
+  zone/.style={draw=black!45, rounded corners=3pt, fill=black!3, inner sep=8pt},
+  zonepointillee/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=8pt},
+  zonelabel/.style={font=\footnotesize\itshape, text=black!70},
+  fl/.style={-{Stealth[length=2mm,width=1.6mm]}, line width=0.5pt, draw=black!75},
+  lien/.style={line width=0.5pt, draw=black!75},
+  lbl/.style={font=\footnotesize, inner sep=1.5pt},
+}

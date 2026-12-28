@@ -1,0 +1,29 @@
+# Installation Istio : profil « default » réduit (istiod + passerelle d'entrée), ressources ajustées à un poste de travail.
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+spec:
+  profile: default
+  meshConfig:
+    accessLogFile: /dev/stdout
+  values:
+    global:
+      proxy:
+        resources:
+          requests: {cpu: 10m, memory: 40Mi}
+          limits: {memory: 128Mi}
+  components:
+    pilot:
+      k8s:
+        resources:
+          requests: {cpu: 50m, memory: 256Mi}
+    ingressGateways:
+      - name: istio-ingressgateway
+        enabled: true
+        k8s:
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+          service:
+            type: NodePort
+            ports:
+              - {name: http2, port: 80, targetPort: 8080, nodePort: 30080}
+              - {name: status-port, port: 15021, targetPort: 15021}

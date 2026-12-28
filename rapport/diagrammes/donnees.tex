@@ -1,0 +1,23 @@
+\begin{tikzpicture}
+  \tikzset{tab/.style={draw=black!75, line width=0.5pt, rectangle split, rectangle split parts=2,
+                       rectangle split part fill={black!7,white}, text width=44mm, align=left,
+                       font=\footnotesize, inner sep=3pt, anchor=north},
+           ref/.style={-{Stealth[length=2mm]}, line width=0.5pt, dashed, draw=black!75}}
+  \node[tab] (cu) at (0,0) {\textbf{customers} \hfill {\scriptsize customer-service}
+    \nodepart{second}\texttt{id}\\\texttt{full\_name}\\\texttt{email} (unique)\\\texttt{phone, company, city}\\\texttt{created\_at}};
+  \node[tab] (de) at (5.6,0) {\textbf{deals} \hfill {\scriptsize deal-service}
+    \nodepart{second}\texttt{id}\\\texttt{customer\_id}\\\texttt{title}\\\texttt{amount} (TND, 3 déc.)\\\texttt{stage}\\\texttt{created\_at, closed\_at}};
+  \node[tab] (in) at (11.2,0) {\textbf{invoices} \hfill {\scriptsize invoice-service}
+    \nodepart{second}\texttt{id, number} (unique)\\\texttt{deal\_id} (unique)\\\texttt{customer\_id}\\\texttt{amount\_excl\_tax, vat}\\\texttt{amount\_incl\_tax}\\\texttt{status, due\_date}};
+  \node[tab] (ac) at (0,-4.1) {\textbf{activities} \hfill {\scriptsize activity-service}
+    \nodepart{second}\texttt{id}\\\texttt{customer\_id}\\\texttt{kind} (CALL, MEETING, \dots)\\\texttt{subject, notes}\\\texttt{due\_at, done}};
+  \node[tab] (pr) at (5.6,-4.1) {\textbf{products} \hfill {\scriptsize product-service}
+    \nodepart{second}\texttt{id, sku} (unique)\\\texttt{name, description}\\\texttt{unit\_price, active}};
+  \node[tab] (re) at (11.2,-4.1) {\textbf{Redis} \hfill {\scriptsize notification-service}
+    \nodepart{second}liste \texttt{crm:notifications}\\200 éléments au plus};
+
+  \draw[ref] (de.west |- 0,-1.05) -- node[lbl, above] {} (cu.east |- 0,-1.05);
+  \draw[ref] (in.west |- 0,-0.75) -- (de.east |- 0,-0.75);
+  \draw[ref] (in.north) -- ++(0,0.45) -| (cu.north);
+  \draw[ref] (ac.north) -- (cu.south);
+\end{tikzpicture}

@@ -1,0 +1,14 @@
+# Renouvellement des certificats du maillage (2026-12-27T20:53:51+00:00)
+   5.2 s  istio-system/istio-ingressgateway prêt
+   9.3 s  crm/web-ui prêt
+  28.7 s  crm/auth-service prêt
+  47.5 s  crm/api-gateway prêt
+  88.1 s  crm/customer-service prêt
+ 134.9 s  crm/deal-service prêt
+ 181.0 s  crm/product-service prêt
+ 212.2 s  crm/invoice-service prêt
+ 216.7 s  crm/activity-service prêt
+ 221.8 s  crm/notification-service prêt
+ 221.9 s  GET / -> HTTP 200
+ 223.2 s  connexion -> jeton obtenu
+ 223.2 s  GET /api/customers -> HTTP 200

@@ -1,0 +1,253 @@
+# Pile locale complète : 8 services, 5 bases PostgreSQL, Redis, Kafka et un sidecar Dapr par service métier.
+# Lancement : docker compose up -d --build   |   passerelle : http://localhost:8080
+
+x-pg: &pg
+  image: postgres:17
+  environment:
+    POSTGRES_USER: crm
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U crm"]
+    interval: 5s
+    retries: 20
+
+x-daprd: &daprd
+  image: daprio/daprd:1.14.4
+  restart: on-failure
+  volumes: ["./dapr/components:/components:ro"]
+  depends_on:
+    kafka:
+      condition: service_healthy
+
+services:
+  customers-db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: customers
+    volumes: ["customers-data:/var/lib/postgresql/data"]
+
+  deals-db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: deals
+    volumes: ["deals-data:/var/lib/postgresql/data"]
+
+  products-db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: products
+    volumes: ["products-data:/var/lib/postgresql/data"]
+
+  invoices-db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: invoices
+    volumes: ["invoices-data:/var/lib/postgresql/data"]
+
+  activities-db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: activities
+    volumes: ["activities-data:/var/lib/postgresql/data"]
+
+  customer-service:
+    build: ./services/customer-service
+    image: crm/customer-service:1.0.0
+    environment:
+      DB_URL: jdbc:postgresql://customers-db:5432/customers
+      DB_USER: crm
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PORT: "8080"
+    depends_on:
+      customers-db:
+        condition: service_healthy
+
+  customer-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "customer-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:customer-service"
+    depends_on:
+      customer-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  deal-service:
+    build: ./services/deal-service
+    image: crm/deal-service:1.0.0
+    environment:
+      DB_URL: jdbc:postgresql://deals-db:5432/deals
+      DB_USER: crm
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      CUSTOMER_SERVICE_URL: http://customer-service:8080
+      PORT: "8080"
+    depends_on:
+      deals-db:
+        condition: service_healthy
+
+  deal-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "deal-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:deal-service"
+    depends_on:
+      deal-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  product-service:
+    build: ./services/product-service
+    image: crm/product-service:1.0.0
+    environment:
+      DB_URL: jdbc:postgresql://products-db:5432/products
+      DB_USER: crm
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PORT: "8080"
+    depends_on:
+      products-db:
+        condition: service_healthy
+
+  product-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "product-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:product-service"
+    depends_on:
+      product-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  invoice-service:
+    build: ./services/invoice-service
+    image: crm/invoice-service:1.0.0
+    environment:
+      DB_URL: jdbc:postgresql://invoices-db:5432/invoices
+      DB_USER: crm
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PORT: "8080"
+    depends_on:
+      invoices-db:
+        condition: service_healthy
+
+  invoice-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "invoice-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:invoice-service"
+    depends_on:
+      invoice-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  activity-service:
+    build: ./services/activity-service
+    image: crm/activity-service:1.0.0
+    environment:
+      DATABASE_URL: postgresql+psycopg://crm:${POSTGRES_PASSWORD}@activities-db:5432/activities
+      PORT: "8080"
+    depends_on:
+      activities-db:
+        condition: service_healthy
+
+  activity-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "activity-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:activity-service"
+    depends_on:
+      activity-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  notification-service:
+    build: ./services/notification-service
+    image: crm/notification-service:1.0.0
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PORT: "8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  notification-service-dapr:
+    <<: *daprd
+    command: ["./daprd", "--app-id", "notification-service", "--app-port", "8080", "--dapr-http-port", "3500", "--resources-path", "/components"]
+    network_mode: "service:notification-service"
+    depends_on:
+      notification-service:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+
+  auth-service:
+    build: ./services/auth-service
+    image: crm/auth-service:1.0.0
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      SALES_USER: ${SALES_USER}
+      SALES_PASSWORD: ${SALES_PASSWORD}
+      PORT: "8080"
+
+  api-gateway:
+    build: ./services/api-gateway
+    image: crm/api-gateway:1.0.0
+    ports: ["8080:8080"]
+    environment:
+      PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_URL: http://auth-service:8080
+      CUSTOMER_URL: http://customer-service:8080
+      DEAL_URL: http://deal-service:8080
+      PRODUCT_URL: http://product-service:8080
+      INVOICE_URL: http://invoice-service:8080
+      ACTIVITY_URL: http://activity-service:8080
+      NOTIFICATION_URL: http://notification-service:8080
+
+  web-ui:
+    build: ./services/web-ui
+    image: crm/web-ui:1.0.0
+    ports: ["8090:8080"]
+    depends_on: [api-gateway]
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+
+  kafka:
+    image: apache/kafka:3.8.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms256m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      retries: 20
+
+volumes:
+  customers-data:
+  deals-data:
+  products-data:
+  invoices-data:
+  activities-data:

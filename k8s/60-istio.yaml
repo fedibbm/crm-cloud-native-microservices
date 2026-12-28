@@ -1,0 +1,86 @@
+# Entrée publique : la passerelle Istio reçoit tout le trafic et l'envoie à api-gateway.
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: crm-gateway
+  namespace: crm
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 80, name: http, protocol: HTTP}
+      hosts: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: crm-entry
+  namespace: crm
+spec:
+  hosts: ["*"]
+  gateways: [crm-gateway]
+  http:
+    - match: [{uri: {prefix: /api/}}]
+      route: [{destination: {host: api-gateway, port: {number: 8080}}}]
+      timeout: 10s
+    - match: [{uri: {prefix: /control}}]
+      route: [{destination: {host: control-service, port: {number: 8080}}}]
+    - route: [{destination: {host: web-ui, port: {number: 8080}}}]
+---
+# mTLS obligatoire entre tous les pods de l'espace crm.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: crm
+spec:
+  mtls: {mode: STRICT}
+---
+# Résilience vers customer-service : 2 nouvelles tentatives, éjection d'une instance après 3 erreurs 5xx.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: customer-service
+  namespace: crm
+spec:
+  hosts: [customer-service]
+  http:
+    - route: [{destination: {host: customer-service}}]
+      retries: {attempts: 2, perTryTimeout: 2s, retryOn: "5xx,connect-failure,reset"}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: customer-service
+  namespace: crm
+spec:
+  host: customer-service
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 10s
+      baseEjectionTime: 30s
+---
+# Résilience vers deal-service : 2 nouvelles tentatives, éjection d'une instance après 3 erreurs 5xx.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: deal-service
+  namespace: crm
+spec:
+  hosts: [deal-service]
+  http:
+    - route: [{destination: {host: deal-service}}]
+      retries: {attempts: 2, perTryTimeout: 2s, retryOn: "5xx,connect-failure,reset"}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: deal-service
+  namespace: crm
+spec:
+  host: deal-service
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 10s
+      baseEjectionTime: 30s

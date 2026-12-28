@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: crm
+  labels: {app: api-gateway, version: v1}
+spec:
+  replicas: 1
+  # Mise à jour progressive : le nouveau pod doit être prêt avant l'arrêt de l'ancien.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: api-gateway}
+  template:
+    metadata:
+      labels: {app: api-gateway, version: v1}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      containers:
+        - name: api-gateway
+          image: crm/api-gateway:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: PORT, value: "8080"}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: crm-jwt, key: secret}}
+            - {name: AUTH_URL, value: "http://auth-service:8080"}
+            - {name: CUSTOMER_URL, value: "http://customer-service:8080"}
+            - {name: DEAL_URL, value: "http://deal-service:8080"}
+            - {name: PRODUCT_URL, value: "http://product-service:8080"}
+            - {name: INVOICE_URL, value: "http://invoice-service:8080"}
+            - {name: ACTIVITY_URL, value: "http://activity-service:8080"}
+            - {name: NOTIFICATION_URL, value: "http://notification-service:8080"}
+            - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k"}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: crm
+  labels: {app: api-gateway}
+spec:
+  selector: {app: api-gateway}
+  ports: [{name: http, port: 8080, targetPort: http}]

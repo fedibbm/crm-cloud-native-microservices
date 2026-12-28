@@ -1,0 +1,15 @@
+# Mise à jour progressive de deal-service sous 20 req/s (2026-12-27T22:00:54+01:00)
+   0.0 s  départ : crm/deal-service:1.0.0
+  88.5 s  passage en 1.1.0 (appel par Dapr, erreur 503) : crm/deal-service:1.1.0, terminé en 62.5 s
+ 165.2 s  retour arrière vers 1.0.0 : crm/deal-service:1.0.0, terminé en 55.4 s
+ 245.0 s  retour en 1.1.0 : crm/deal-service:1.1.0, terminé en 59.2 s
+fin du trafic k6 (durée prévue du scénario : 280 s)
+requêtes : 5575, en échec : 0 (0.00 %)
+latence : médiane 22.0 ms, p95 77.6 ms, max 3413 ms
+
+## kubectl rollout history deploy/deal-service
+deployment.apps/deal-service 
+REVISION  CHANGE-CAUSE
+3         retour arrière vers 1.0.0
+4         retour en 1.1.0
+

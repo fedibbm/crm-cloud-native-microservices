@@ -1,0 +1,24 @@
+\begin{tikzpicture}
+  \tikzset{c/.style={svc, minimum width=24mm, minimum height=9mm}}
+  % Pod deal-service (dans le maillage)
+  \node[c] (dapp) at (0,0) {application};
+  \node[c] (dpx) at (2.9,0) {istio-proxy};
+  \draw[fl] (dapp) -- (dpx);
+  % Pod customers-db-0 (hors maillage)
+  \node[c, minimum width=52mm] (db) at (1.45,-2.4) {\texttt{customers-db-0}\\{\footnotesize espace \texttt{crm-data}, sans proxy}};
+  % Pod customer-service
+  \node[c, minimum height=34mm] (cpx) at (10.4,-1.2) {istio-proxy\\{\footnotesize STRICT}};
+  \node[c] (capp) at (13.4,-1.2) {application};
+  \draw[fl] (cpx) -- (capp);
+
+  \begin{scope}[on background layer]
+    \node[zone, fit={(dapp)(dpx)($(dapp.north)+(0,0.35)$)}] (pd) {};
+    \node[zonepointillee, fit={(db)}] (pdb) {};
+    \node[zone, fit={(cpx)(capp)($(cpx.north)+(0,0.35)$)}] (pc) {};
+  \end{scope}
+  \node[zonelabel, anchor=north west] at ($(pd.north west)+(0.1,-0.05)$) {pod \texttt{deal-service}};
+  \node[zonelabel, anchor=north west] at ($(pc.north west)+(0.1,-0.05)$) {pod \texttt{customer-service}};
+
+  \draw[fl, draw=green!45!black, line width=0.8pt] (dpx.east) -- node[lbl, above] {mTLS} node[lbl, below] {HTTP 200} (cpx.west |- dpx.east);
+  \draw[fl, draw=red!65!black, line width=0.8pt, dashed] (db.east) -- node[lbl, above] {HTTP en clair} node[lbl, below] {connexion refusée} (cpx.west |- db.east);
+\end{tikzpicture}

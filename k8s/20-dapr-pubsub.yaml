@@ -1,0 +1,14 @@
+# Bus d'événements : composant Dapr pub/sub sur Kafka. Les services ne connaissent que le nom « pubsub ».
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: pubsub
+  namespace: crm
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - {name: brokers, value: "kafka.crm-data.svc.cluster.local:9092"}
+    - {name: consumerGroup, value: "{appID}"}
+    - {name: authType, value: "none"}
+    - {name: initialOffset, value: "oldest"}

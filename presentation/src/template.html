@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="Fedi Ben Brahim">
+<title>CRM cloud native en microservices</title>
+<style>
+/* CRM cloud native : Services et administration des réseaux, ENIT.
+   Un seul fichier, scène 1920x1080 mise à l'échelle de la fenêtre.
+   Moteur repris des présentations ShopLab et Command, avec des étapes par diapo.
+   Schémas dessinés pour la scène (SVG en ligne), pas des captures du rapport.
+   Rien de ce que le public doit lire n'est sous 18 px sur la scène. */
+
+@font-face { font-family: 'Source Serif 4'; src: url(%%SERIF%%) format('woff2'); font-weight: 200 900; font-style: normal; }
+@font-face { font-family: 'Source Serif 4'; src: url(%%SERIF_ITALIC%%) format('woff2'); font-weight: 200 900; font-style: italic; }
+@font-face { font-family: 'Source Code Pro'; src: url(%%MONO%%) format('woff2'); font-weight: 200 900; font-style: normal; }
+
+:root {
+  --main: #0d3b6e;      /* bleu des tableaux du rapport */
+  --main-l: #e8eef7;
+  --ev: #c2410c;        /* événements Kafka */
+  --ev-l: #fdeee5;
+  --good: #1d6b3a; --good-l: #e5f2ea;
+  --bad: #a3262a;  --bad-l: #f9e6e6;
+  --data: #7a5c1e; --data-l: #faf5ea;
+  --ink: #15191f; --muted: #47505c; --line: #d3dae5; --paper: #ffffff;
+  --gutter: 110px;
+  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --mono: 'Source Code Pro', 'Courier New', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1220; }
+body { font-family: var(--serif); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+.viewport { position: fixed; inset: 0; overflow: hidden; }
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
+.slide { position: absolute; inset: 0; width: 1920px; height: 1080px; background: var(--paper); visibility: hidden; opacity: 0; transition: opacity .18s ease; display: flex; flex-direction: column; padding: 0 var(--gutter); }
+.slide.active { visibility: visible; opacity: 1; z-index: 1; }
+.slide .notes { display: none; }
+
+/* étapes : les éléments .f apparaissent un par un */
+.f { opacity: 0; transition: opacity .35s ease; }
+.f.on { opacity: 1; }
+
+.head { flex: 0 0 96px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.logos { display: flex; align-items: center; gap: 20px; }
+.logo { display: block; background-repeat: no-repeat; background-size: contain; background-position: left center; }
+.logo.enit { width: 48px; height: 50px; background-image: url(%%ENIT%%); }
+.course { font-size: 21px; color: var(--muted); }
+.sections { display: flex; gap: 34px; }
+.sections button { border: 0; background: none; padding: 8px 0 7px; font-family: var(--serif); font-size: 21px; color: #6b7480; cursor: pointer; border-bottom: 3px solid transparent; }
+.sections button.on { color: var(--main); font-weight: 600; border-bottom-color: var(--ev); }
+.sections button:focus-visible { outline: 2px solid var(--main); outline-offset: 4px; }
+.foot { flex: 0 0 56px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); font-size: 18px; color: var(--muted); }
+.foot .num { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 34px 0 22px; }
+h1.t { font-size: 50px; line-height: 1.1; letter-spacing: -.015em; font-weight: 700; color: var(--main); max-width: 1700px; text-wrap: balance; }
+.lead { margin-top: 12px; max-width: 1600px; font-size: 27px; line-height: 1.4; color: var(--muted); }
+.content { margin-top: 24px; flex: 1 1 auto; min-height: 0; position: relative; }
+
+code, .m { font-family: var(--mono); font-size: .84em; }
+code { background: var(--main-l); padding: 1px 7px; border-radius: 3px; }
+.hl { color: var(--main); font-weight: 700; } .evc { color: var(--ev); font-weight: 700; }
+.ok { color: var(--good); font-weight: 700; } .ko { color: var(--bad); font-weight: 700; }
+
+.grid { display: grid; gap: 48px; height: 100%; align-items: center; }
+.g64 { grid-template-columns: 1.5fr 1fr; } .g46 { grid-template-columns: 1fr 1.5fr; } .g55 { grid-template-columns: 1fr 1fr; } .g73 { grid-template-columns: 1.9fr 1fr; }
+.stack { display: flex; flex-direction: column; gap: 22px; }
+h2.sub { font-size: 28px; line-height: 1.2; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+p.txt { font-size: 26px; line-height: 1.42; }
+.small { font-size: 21px; color: var(--muted); line-height: 1.35; }
+
+ul.plain { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+ul.plain li { position: relative; padding-left: 28px; font-size: 26px; line-height: 1.35; }
+ul.plain li::before { content: ""; position: absolute; left: 2px; top: .56em; width: 10px; height: 10px; border-radius: 50%; background: var(--main); }
+ol.steps { list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 18px; }
+ol.steps li { counter-increment: s; position: relative; padding-left: 60px; font-size: 26px; line-height: 1.35; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: var(--main); color: #fff; font-size: 21px; font-weight: 700; line-height: 40px; text-align: center; }
+
+/* blocs de code et terminal */
+.code { background: #0f1b2d; color: #dfe6ef; font-family: var(--mono); font-size: 20px; line-height: 1.5; padding: 16px 20px; border-radius: 8px; white-space: pre; overflow: hidden; }
+.code .k { color: #8fb8ff; } .code .s { color: #f5b38a; } .code .c { color: #8a98ab; font-style: italic; } .code .a { color: #ffd479; } .code .g { color: #86d6a0; } .code .r { color: #ff8f8f; }
+.codecap { font-family: var(--mono); font-size: 18px; color: var(--muted); margin: 0 0 8px 2px; }
+.codecap b { color: var(--main); font-weight: 600; }
+
+/* chiffres mesurés */
+.figs { display: flex; flex-direction: column; gap: 24px; }
+.figs > div { border-left: 4px solid var(--main); padding-left: 22px; }
+.figs b { display: block; font-size: 56px; line-height: 1; color: var(--main); font-variant-numeric: tabular-nums; }
+.figs span { display: block; margin-top: 6px; font-size: 23px; line-height: 1.3; color: var(--muted); }
+.figs > div.e { border-left-color: var(--ev); } .figs > div.e b { color: var(--ev); }
+
+/* tableaux : style du rapport */
+table.tb { width: 100%; border-collapse: collapse; font-size: 25px; }
+table.tb th { background: var(--main); color: #fff; font-weight: 700; text-align: left; padding: 13px 18px; }
+table.tb td { padding: 13px 18px; vertical-align: top; line-height: 1.3; }
+table.tb tr:nth-child(odd) td { background: #eef2f8; }
+table.tb tr:last-child td { border-bottom: 2px solid var(--main); }
+table.tb td.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+table.tb th.n { text-align: right; }
+
+/* captures */
+.browser { background: #e9edf3; border-radius: 10px 10px 8px 8px; box-shadow: 0 18px 44px rgba(13,30,60,.22); overflow: hidden; border: 1px solid #cdd5e0; }
+.browser .bar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #dfe4ec; }
+.browser .dot { width: 12px; height: 12px; border-radius: 50%; background: #b9c2cf; }
+.browser .url { flex: 1; margin-left: 12px; background: #fff; border-radius: 6px; height: 26px; display: flex; align-items: center; padding: 0 12px; font-family: var(--mono); font-size: 18px; color: #475569; }
+.browser img { display: block; width: 100%; }
+.cap { margin-top: 12px; font-size: 21px; color: var(--muted); text-align: center; }
+
+/* schémas SVG */
+svg.dg { display: block; width: 100%; height: 100%; overflow: visible; }
+svg.dg text { font-family: var(--serif); font-size: 24px; fill: var(--ink); }
+svg.dg .m { font-family: var(--mono); font-size: 21px; }
+svg.dg .sm { font-size: 20px; fill: var(--muted); }
+svg.dg .w { fill: #fff; }
+svg.dg .b { font-weight: 700; }
+svg.dg .box { fill: #fff; stroke: var(--main); stroke-width: 2.5; }
+svg.dg .boxa { fill: var(--main); stroke: var(--main); stroke-width: 2.5; }
+svg.dg .zone { fill: #f4f7fb; stroke: #b9c6d8; stroke-width: 2; stroke-dasharray: 8 6; }
+svg.dg .zdata { fill: var(--data-l); stroke: #dccba3; stroke-width: 2; stroke-dasharray: 8 6; }
+svg.dg .zl { font-size: 21px; font-style: italic; fill: var(--muted); }
+svg.dg .db { fill: #fff; stroke: var(--data); stroke-width: 2.5; }
+svg.dg .ev { fill: var(--ev-l); stroke: var(--ev); stroke-width: 2.5; }
+svg.dg .evt { fill: var(--ev); }
+svg.dg .ln { fill: none; stroke: var(--main); stroke-width: 2.5; }
+svg.dg .ar { fill: none; stroke: var(--main); stroke-width: 2.5; marker-end: url(#ah); }
+svg.dg .are { fill: none; stroke: var(--ev); stroke-width: 2.5; marker-end: url(#ahe); }
+svg.dg .ared { fill: none; stroke: var(--ev); stroke-width: 2.5; stroke-dasharray: 7 6; marker-end: url(#ahe); }
+svg.dg .arg { fill: none; stroke: var(--good); stroke-width: 3; marker-end: url(#ahg); }
+svg.dg .arb { fill: none; stroke: var(--bad); stroke-width: 3; stroke-dasharray: 9 7; marker-end: url(#ahb); }
+svg.dg .lbl { font-size: 21px; fill: var(--main); }
+svg.dg .lble { font-family: var(--mono); font-size: 20px; fill: var(--ev); }
+svg.dg .grid line { stroke: #e3e8ef; stroke-width: 1.5; }
+svg.dg .axis { stroke: #8a94a3; stroke-width: 1.5; }
+
+/* page de titre */
+.cover { flex: 1 1 auto; display: grid; grid-template-columns: 1.15fr 1fr; gap: 70px; align-items: center; }
+.cover .kick { font-size: 25px; color: var(--muted); }
+.cover h1 { font-size: 78px; line-height: 1.04; letter-spacing: -.025em; color: var(--main); margin-top: 16px; }
+.cover .sub { margin-top: 24px; font-size: 29px; line-height: 1.4; color: var(--muted); }
+.cover .meta { margin-top: 50px; display: grid; grid-template-columns: auto 1fr; gap: 6px 26px; font-size: 24px; }
+.cover .meta dt { color: var(--muted); }
+.term { background: #0f1b2d; border-radius: 10px; box-shadow: 0 18px 44px rgba(13,30,60,.25); overflow: hidden; }
+.term .tbar { height: 36px; background: #1b2a40; display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+.term .tbar i { width: 11px; height: 11px; border-radius: 50%; background: #3d5170; }
+.term .tbar span { margin-left: 10px; font-family: var(--mono); font-size: 18px; color: #9fb0c6; }
+.term .code { border-radius: 0; font-size: 19px; }
+
+/* présentateur */
+#presenter { position: fixed; inset: 0; background: #0b1120; color: #e5e7eb; display: none; z-index: 50; grid-template-columns: 1.3fr 1fr; grid-template-rows: auto 1fr auto; gap: 18px; padding: 24px; }
+#presenter.on { display: grid; }
+#presenter .now { grid-column: 1; grid-row: 2; background: #000; border-radius: 8px; overflow: hidden; display: flex; }
+#presenter .next { grid-column: 2; grid-row: 2; background: #111827; border-radius: 8px; padding: 18px; overflow: auto; }
+#presenter .notes-p { grid-column: 1 / 3; grid-row: 3; background: #111827; border-radius: 8px; padding: 18px 22px; font-size: 22px; line-height: 1.5; max-height: 260px; overflow: auto; }
+#presenter .topbar { grid-column: 1/3; grid-row: 1; display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); }
+#presenter .clock { font-size: 40px; } #presenter .pnum { font-size: 22px; color: #9ca3af; }
+#presenter .next h4 { font-family: var(--mono); font-size: 15px; text-transform: uppercase; color: #9ca3af; margin-bottom: 10px; }
+#presenter .mini { transform-origin: 0 0; }
+.hint { position: fixed; right: 16px; bottom: 12px; font-family: var(--mono); font-size: 13px; color: #94a3b8; z-index: 20; opacity: .5; }
+</style>
+</head>
+<body>
+<!-- pointes de flèches partagées par tous les schémas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0d3b6e"/></marker>
+  <marker id="ahe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+  <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d6b3a"/></marker>
+  <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a3262a"/></marker>
+</defs></svg>
+
+<div class="viewport">
+  <div class="stage" id="stage">
+
+    <!-- 1. Titre -->
+    <section class="slide" data-sec="0">%%HEAD%%
+      <div class="body"><div class="cover">
+        <div>
+          <div class="kick">Mini-projet · Services et administration des réseaux</div>
+          <h1>Déploiement d'un CRM cloud native en microservices</h1>
+          <p class="sub">Huit services Spring Boot et FastAPI, une base chacun, des événements sur Kafka, déployés sur Kubernetes avec Istio et Dapr.</p>
+          <dl class="meta">
+            <dt>Réalisé par</dt><dd>Fedi Ben Brahim, 3AINFO2</dd>
+            <dt>Encadré par</dt><dd>M. Mohamed Escheikh</dd>
+            <dt>Année</dt><dd>2026–2027, ENIT</dd>
+          </dl>
+        </div>
+        <div>
+          <div class="term"><div class="tbar"><i></i><i></i><i></i><span>kubectl get pods -n crm</span></div>
+<div class="code">NAME                         READY   STATUS
+activity-service-…2x557      <span class="g">3/3</span>     Running
+api-gateway-…p8xkm           <span class="g">2/2</span>     Running
+auth-service-…bnrjp          <span class="g">2/2</span>     Running
+customer-service-…svgpm      <span class="g">3/3</span>     Running
+deal-service-…bmmkw          <span class="g">3/3</span>     Running
+invoice-service-…h2qdb       <span class="g">3/3</span>     Running
+notification-service-…h4dcc  <span class="g">3/3</span>     Running
+product-service-…r9krs       <span class="g">3/3</span>     Running
+web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div>
+          <p class="cap">Le cluster du projet, 27 décembre 2026 (noms de pods raccourcis).</p>
+        </div>
+      </div></div>
+      <div class="notes">0:40, fin à 0:40. Se présenter. À droite, l'état réel du cluster : neuf déploiements, tous Running. 3/3 veut dire application + proxy Istio + sidecar Dapr ; la passerelle, l'authentification et l'interface n'ont pas besoin de Dapr, d'où 2/2. Tous les chiffres de la présentation viennent de ce cluster.</div>
+    %%FOOT%%</section>
+
+    <!-- 2. Exigences -->
+    <section class="slide" data-sec="0">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Chaque exigence de l'énoncé est en place et vérifiée sur le cluster</h1>
+        <div class="content">
+          <table class="tb">
+            <tr><th>Exigence</th><th>Réalisation</th><th class="n">Diapo</th></tr>
+            <tr><td>Microservices, API REST</td><td>8 services, chacun avec son API OpenAPI (<code>/docs</code>)</td><td class="n">5</td></tr>
+            <tr><td>Spring Boot et Python</td><td>6 services Spring Boot 3.4, 2 services FastAPI</td><td class="n">5</td></tr>
+            <tr><td>Une base par microservice</td><td>5 PostgreSQL 17 et 1 Redis, aucune partagée</td><td class="n">9</td></tr>
+            <tr><td>Pub/Sub asynchrone</td><td>Dapr sur Kafka 3.8, trois sujets</td><td class="n">7–8</td></tr>
+            <tr><td>Docker, Kubernetes</td><td>9 images, cluster kind, Deployments, StatefulSets, sondes</td><td class="n">10</td></tr>
+            <tr><td>Service mesh</td><td>Istio 1.24 : mTLS STRICT, nouvelles tentatives, délais</td><td class="n">11, 13</td></tr>
+            <tr><td>Autoscaling</td><td>HPA sur <code>customer-service</code>, mesuré sous charge k6</td><td class="n">14–15</td></tr>
+            <tr><td>Supervision</td><td>Prometheus, tableau de bord Grafana, Kiali</td><td class="n">16</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">0:50, fin à 1:30. Ne pas lire le tableau. Dire que chaque ligne a sa preuve plus loin, avec le numéro de diapo. Les deux points sur lesquels j'insiste : une base par service, et un autoscaling mesuré, pas seulement configuré.</div>
+    %%FOOT%%</section>
+
+    <!-- 3. Attendus en séance -->
+    <section class="slide" data-sec="0">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Les attendus précisés en séance portent sur l'administration du CRM</h1>
+        <div class="content">
+          <table class="tb">
+            <tr><th>Attendu</th><th>Ce qui a été fait et mesuré</th><th class="n">Diapo</th></tr>
+            <tr><td>Communication avec Dapr</td><td>événements sur Kafka, appel entre services par invocation Dapr</td><td class="n">7–8, 17</td></tr>
+            <tr><td>Problèmes des liens</td><td>panne de chaque lien provoquée, défaut trouvé et corrigé</td><td class="n">12, 17</td></tr>
+            <tr><td>Démarrer, arrêter, nouvelles versions</td><td><code>tools/svc.sh</code>, mise à jour sous trafic sans échec</td><td class="n">18</td></tr>
+            <tr><td>Maintenance</td><td>incident réel : certificats expirés, réparé et daté</td><td class="n">19</td></tr>
+            <tr><td>MTTF, MTBF, MTTR</td><td>pannes provoquées, MTTR mesuré par cas</td><td class="n">20</td></tr>
+            <tr><td>Réplicas et capacité de la machine</td><td>HPA, puis montée à 11 pods jusqu'à la limite réelle</td><td class="n">14, 21</td></tr>
+            <tr><td>Sécurité, supervision</td><td>JWT, mTLS STRICT ; Prometheus, Grafana, Kiali</td><td class="n">11, 13, 16</td></tr>
+            <tr><td>Quelque chose d'original</td><td>salle de contrôle : on casse le CRM en direct</td><td class="n">22–23</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">0:40, fin à 2:10. Ces points viennent de la séance. Chacun a une diapo avec une mesure faite sur le cluster ; la partie Administration y répond directement.</div>
+    %%FOOT%%</section>
+
+    <!-- 3. Interface -->
+    <section class="slide" data-sec="0">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Un commercial suit ses affaires, factures et rappels depuis une seule page</h1>
+        <div class="content"><div class="grid g73">
+          <div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:8088/#tableau</span></div><img src="%%IMG:ui-tableau-de-bord.jpg%%" alt="Tableau de bord du CRM"></div>
+          <ul class="plain">
+            <li>Pipeline des affaires en six étapes, montants en TND.</li>
+            <li>« À faire » : les appels de bienvenue créés par <code>activity-service</code>.</li>
+            <li>« Derniers événements » : lus dans Redis par <code>notification-service</code>.</li>
+          </ul>
+        </div></div>
+      </div>
+      <div class="notes">0:40, fin à 2:50. Le tableau de bord rassemble trois services : affaires, activités, notifications. Chaque bloc est rempli par un appel différent à travers la passerelle. Les deux listes de droite sont produites par des événements, pas par des appels directs.</div>
+    %%FOOT%%</section>
+
+    <!-- 4. Architecture -->
+    <section class="slide" data-sec="1">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Une seule entrée, une passerelle, six services métier avec chacun sa base</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 760" preserveAspectRatio="xMidYMid meet">
+            <!-- navigateur et entrée -->
+            <rect class="box" x="740" y="0" width="220" height="50" rx="8"/><text x="850" y="33" text-anchor="middle">Navigateur</text>
+            <path class="ar" d="M850 50 V88"/>
+            <rect class="boxa" x="630" y="92" width="440" height="56" rx="8"/><text class="w" x="850" y="129" text-anchor="middle">Entrée Istio · <tspan class="m w">localhost:8088</tspan></text>
+            <g class="f" data-f="1">
+              <rect class="zone" x="0" y="176" width="1700" height="290" rx="12"/>
+              <text class="zl" x="1684" y="205" text-anchor="end">espace crm · mTLS STRICT</text>
+              <path class="ar" d="M630 120 H290 V198"/><text class="lbl" x="440" y="110" text-anchor="middle">pages</text>
+              <rect class="box" x="180" y="200" width="220" height="64" rx="8"/><text class="m" x="290" y="232" text-anchor="middle">web-ui</text><text class="sm" x="290" y="256" text-anchor="middle">nginx</text>
+              <path class="ar" d="M850 148 V198"/><text class="lbl" x="862" y="180">/api/**</text>
+              <rect class="box" x="720" y="200" width="260" height="64" rx="8" style="stroke-width:3.5"/><text class="m" x="850" y="232" text-anchor="middle">api-gateway</text><text class="sm" x="850" y="256" text-anchor="middle">vérifie le JWT</text>
+              <path class="ar" d="M980 232 H1148"/><text class="lbl" x="1064" y="222" text-anchor="middle">/auth/login</text>
+              <rect class="box" x="1150" y="200" width="250" height="64" rx="8"/><text class="m" x="1275" y="232" text-anchor="middle">auth-service</text><text class="sm" x="1275" y="256" text-anchor="middle">émet le JWT</text>
+            </g>
+            <g class="f" data-f="2">
+              <path class="ln" d="M850 264 V298 M150 298 H1550"/>
+              <path class="ar" d="M150 298 V328 M430 298 V328 M710 298 V328 M990 298 V328 M1270 298 V328 M1550 298 V328"/>
+              <rect class="box" x="30" y="330" width="240" height="90" rx="8"/><text class="m" x="150" y="366" text-anchor="middle">customer</text><text class="sm" x="150" y="396" text-anchor="middle">Spring Boot</text>
+              <rect class="box" x="310" y="330" width="240" height="90" rx="8"/><text class="m" x="430" y="366" text-anchor="middle">deal</text><text class="sm" x="430" y="396" text-anchor="middle">Spring Boot</text>
+              <rect class="box" x="590" y="330" width="240" height="90" rx="8"/><text class="m" x="710" y="366" text-anchor="middle">product</text><text class="sm" x="710" y="396" text-anchor="middle">Spring Boot</text>
+              <rect class="box" x="870" y="330" width="240" height="90" rx="8"/><text class="m" x="990" y="366" text-anchor="middle">invoice</text><text class="sm" x="990" y="396" text-anchor="middle">Spring Boot</text>
+              <rect class="box" x="1150" y="330" width="240" height="90" rx="8"/><text class="m" x="1270" y="366" text-anchor="middle">activity</text><text class="sm" x="1270" y="396" text-anchor="middle">FastAPI</text>
+              <rect class="box" x="1430" y="330" width="240" height="90" rx="8"/><text class="m" x="1550" y="366" text-anchor="middle">notification</text><text class="sm" x="1550" y="396" text-anchor="middle">FastAPI</text>
+              <path class="ar" d="M350 420 C350 462 250 462 236 424"/><text class="lbl" x="293" y="476" text-anchor="middle" style="font-size:20px">vérifie</text>
+            </g>
+            <g class="f" data-f="3">
+              <rect class="zdata" x="0" y="484" width="1700" height="276" rx="12"/>
+              <text class="zl" x="1684" y="748" text-anchor="end">espace crm-data (hors maillage)</text>
+              <path class="ar" d="M150 420 V510 M430 420 V510 M710 420 V510 M990 420 V510 M1270 420 V510 M1550 420 V510" style="stroke:#7a5c1e;marker-end:none"/>
+              <g>
+                <rect class="db" x="65" y="510" width="170" height="70" rx="14"/><text class="m" x="150" y="552" text-anchor="middle">customers</text>
+                <rect class="db" x="345" y="510" width="170" height="70" rx="14"/><text class="m" x="430" y="552" text-anchor="middle">deals</text>
+                <rect class="db" x="625" y="510" width="170" height="70" rx="14"/><text class="m" x="710" y="552" text-anchor="middle">products</text>
+                <rect class="db" x="905" y="510" width="170" height="70" rx="14"/><text class="m" x="990" y="552" text-anchor="middle">invoices</text>
+                <rect class="db" x="1185" y="510" width="170" height="70" rx="14"/><text class="m" x="1270" y="552" text-anchor="middle">activities</text>
+                <rect class="db" x="1465" y="510" width="170" height="70" rx="14"/><text class="m" x="1550" y="552" text-anchor="middle">Redis</text>
+                <text class="sm" x="810" y="616" text-anchor="middle">PostgreSQL 17, un StatefulSet par base</text>
+              </g>
+            </g>
+            <g class="f" data-f="4">
+              <path class="ared" d="M250 420 V636 M530 420 V636 M1090 420 V636 M1370 420 V636 M1650 420 V636" style="marker-end:none"/>
+              <rect class="ev" x="30" y="638" width="1640" height="62" rx="10"/>
+              <text x="54" y="678"><tspan class="b" style="fill:#c2410c">Kafka 3.8</tspan>  <tspan class="m">customer-created · deal-won · invoice-issued</tspan></text>
+              <text class="sm" x="1646" y="678" text-anchor="end">via le sidecar Dapr de chaque pod</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">1:30, fin à 4:20. Construire le schéma en quatre clics. 1 : tout entre par Istio sur le port 8088 ; /api/** va à api-gateway qui vérifie le JWT, le reste à web-ui. 2 : six services métier, quatre en Spring Boot, deux en FastAPI ; la petite flèche deal → customer est le seul appel synchrone entre services (vérifier que le client existe), fait par l'invocation Dapr depuis la version 1.1.0. 3 : une base par service, dans un espace à part, crm-data. 4 : les événements passent par Kafka, jamais par des appels HTTP entre services ; product-service n'en publie ni n'en consomme.</div>
+    %%FOOT%%</section>
+
+    <!-- 5. Requête synchrone -->
+    <section class="slide" data-sec="1">%%HEAD%%
+      <div class="body">
+        <h1 class="t">La passerelle vérifie le jeton une fois, les services ne voient que des requêtes valides</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 700" preserveAspectRatio="xMidYMid meet">
+            <!-- lignes de vie -->
+            <g>
+              <rect class="box" x="20" y="0" width="230" height="56" rx="8"/><text x="135" y="36" text-anchor="middle">Navigateur</text>
+              <rect class="box" x="470" y="0" width="250" height="56" rx="8" style="stroke-width:3.5"/><text class="m" x="595" y="36" text-anchor="middle">api-gateway</text>
+              <rect class="box" x="930" y="0" width="250" height="56" rx="8"/><text class="m" x="1055" y="36" text-anchor="middle">auth-service</text>
+              <rect class="box" x="1390" y="0" width="290" height="56" rx="8"/><text class="m" x="1535" y="36" text-anchor="middle">customer-service</text>
+              <path d="M135 56 V690 M595 56 V690 M1055 56 V690 M1535 56 V690" style="stroke:#b9c6d8;stroke-width:2;stroke-dasharray:6 6"/>
+            </g>
+            <g class="f" data-f="1">
+                            <path class="ar" d="M135 130 H1052"/><text class="lbl m" x="360" y="120" text-anchor="middle">POST /api/auth/login</text>
+              <text class="sm" x="1075" y="166">compare à l'empreinte BCrypt</text>
+              <path class="ar" d="M1055 200 H138" style="stroke-dasharray:8 6"/><text class="lbl" x="800" y="190" text-anchor="middle">JWT HS256, valable 60 min</text>
+            </g>
+            <g class="f" data-f="2">
+                            <path class="ar" d="M135 310 H592"/><text class="lbl m" x="360" y="300" text-anchor="middle">GET /api/customers?q=Sfax</text>
+              <text class="lbl m" x="360" y="340" text-anchor="middle" style="font-size:19px">Authorization: Bearer …</text>
+              <rect x="560" y="360" width="70" height="80" rx="6" style="fill:#e8eef7;stroke:#0d3b6e;stroke-width:2"/>
+              <text class="sm" x="648" y="392">signature et expiration vérifiées</text>
+              <text class="sm" x="648" y="420">préfixe /api retiré</text>
+              <path class="ar" d="M630 470 H1532"/><text class="lbl m" x="1080" y="460" text-anchor="middle">GET /customers?q=Sfax</text>
+              <path class="ar" d="M1535 530 H138" style="stroke-dasharray:8 6"/><text class="lbl" x="1080" y="520" text-anchor="middle">200, liste des clients</text>
+            </g>
+            <g class="f" data-f="3">
+              <path class="arb" d="M135 610 H592"/><text class="lbl" x="360" y="598" text-anchor="middle" style="fill:#a3262a">sans jeton ou jeton expiré</text>
+              <path class="arb" d="M595 660 H138"/><text class="lbl" x="360" y="650" text-anchor="middle" style="fill:#a3262a">401, la requête ne va pas plus loin</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">1:00, fin à 5:20. Le chemin synchrone. Connexion : auth-service compare le mot de passe à son empreinte BCrypt et signe un JWT valable 60 minutes. Ensuite, chaque requête passe par la passerelle, qui vérifie la signature avec le même secret, sans rappeler auth-service. Sans jeton : 401, le service n'est jamais atteint.</div>
+    %%FOOT%%</section>
+
+    <!-- 6. Événements -->
+    <section class="slide" data-sec="1">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Une affaire gagnée déclenche la facture puis la notification, sans appel direct</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 650" preserveAspectRatio="xMidYMid meet">
+            <g class="f" data-f="1">
+              <rect class="box" x="0" y="250" width="260" height="90" rx="8"/><text class="m" x="130" y="288" text-anchor="middle">deal-service</text><text class="sm" x="130" y="318" text-anchor="middle">affaire → Gagnée</text>
+              <path class="are" d="M260 295 H334"/>
+              <rect class="ev" x="336" y="272" width="250" height="46" rx="23"/><text class="lble" x="461" y="302" text-anchor="middle">deal-won</text>
+              <path class="are" d="M586 295 H664"/>
+              <rect class="box" x="666" y="250" width="270" height="90" rx="8"/><text class="m" x="801" y="288" text-anchor="middle">invoice-service</text><text class="sm" x="801" y="318" text-anchor="middle">facture, TVA 19 %</text>
+            </g>
+            <g class="f" data-f="2">
+              <path class="are" d="M936 295 H1004"/>
+              <rect class="ev" x="1006" y="272" width="270" height="46" rx="23"/><text class="lble" x="1141" y="302" text-anchor="middle">invoice-issued</text>
+              <path class="are" d="M1276 295 H1384"/>
+              <rect class="box" x="1386" y="60" width="300" height="470" rx="8" style="stroke-width:3.5"/>
+              <text class="m" x="1536" y="290" text-anchor="middle">notification-</text><text class="m" x="1536" y="318" text-anchor="middle">service</text>
+              <text class="sm" x="1536" y="360" text-anchor="middle">liste Redis,</text><text class="sm" x="1536" y="386" text-anchor="middle">200 éléments</text>
+              <path class="ared" d="M610 295 V580 H1536 V534"/>
+            </g>
+            <g class="f" data-f="3">
+              <rect class="box" x="0" y="40" width="260" height="90" rx="8"/><text class="m" x="130" y="78" text-anchor="middle">customer-service</text><text class="sm" x="130" y="108" text-anchor="middle">nouveau client</text>
+              <path class="are" d="M260 85 H334"/>
+              <rect class="ev" x="336" y="62" width="250" height="46" rx="23"/><text class="lble" x="461" y="92" text-anchor="middle">customer-created</text>
+              <path class="are" d="M586 85 H664"/>
+              <rect class="box" x="666" y="40" width="270" height="90" rx="8"/><text class="m" x="801" y="78" text-anchor="middle">activity-service</text><text class="sm" x="801" y="108" text-anchor="middle">appel de bienvenue</text>
+              <path class="ared" d="M610 85 V18 H1500 V58"/>
+            </g>
+            <g class="f" data-f="4">
+              <text class="sm" x="0" y="630">Chaque service publie par un POST sur son sidecar Dapr ; un groupe de consommateurs par service, donc chacun reçoit chaque message.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">1:10, fin à 6:30. 1 : quand une affaire passe à Gagnée, deal-service publie deal-won ; invoice-service le reçoit et crée la facture avec la TVA. 2 : invoice-service publie à son tour invoice-issued ; notification-service écoute les trois sujets, y compris deal-won (pointillés). 3 : même principe pour un nouveau client : activity-service planifie l'appel de bienvenue deux jours ouvrés plus tard à 10 h. 4 : deal-service ne connaît pas invoice-service ; on peut ajouter un abonné sans toucher au producteur.</div>
+    %%FOOT%%</section>
+
+    <!-- 7. Code Dapr -->
+    <section class="slide" data-sec="1">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Publier, c'est un POST sur <span class="m">localhost:3500</span> ; s'abonner, c'est exposer une route</h1>
+        <div class="content"><div class="grid g55" style="align-items:start">
+          <div class="stack">
+            <div><div class="codecap"><b>deal-service</b> · DealController.java</div>
+<div class="code"><span class="k">if</span> (d.getStage() == Stage.WON) {
+    events.publish(<span class="s">"deal-won"</span>, Map.of(
+        <span class="s">"dealId"</span>, d.getId(),
+        <span class="s">"customerId"</span>, d.getCustomerId(),
+        <span class="s">"title"</span>, d.getTitle(),
+        <span class="s">"amount"</span>, d.getAmount()));
+}</div></div>
+            <div class="f" data-f="1"><div class="codecap"><b>common</b> · EventPublisher.java</div>
+<div class="code">http.post()
+    .uri(<span class="s">"/v1.0/publish/{pubsub}/{topic}"</span>,
+         pubsubName, topic)
+    .body(payload)
+    .retrieve();   <span class="c">// vers http://localhost:3500</span></div></div>
+          </div>
+          <div class="stack f" data-f="2">
+            <div><div class="codecap"><b>invoice-service</b> · DealWonSubscriber.java</div>
+<div class="code"><span class="a">@GetMapping</span>(<span class="s">"/dapr/subscribe"</span>)
+<span class="k">public</span> List&lt;Map&lt;String, String&gt;&gt; subscriptions() {
+  <span class="k">return</span> List.of(Map.of(<span class="s">"pubsubname"</span>, pubsub,
+      <span class="s">"topic"</span>, <span class="s">"deal-won"</span>,
+      <span class="s">"route"</span>, <span class="s">"/events/deal-won"</span>));
+}
+
+<span class="a">@PostMapping</span>(<span class="s">"/events/deal-won"</span>)
+<span class="k">public</span> Map&lt;String, String&gt; onDealWon(
+    <span class="a">@RequestBody</span> Map&lt;String, Object&gt; cloudEvent) {
+  <span class="c">// lit data.dealId, data.amount…</span>
+  invoices.issueForDeal(dealId, customerId,
+                        title, amount);
+  <span class="k">return</span> Map.of(<span class="s">"status"</span>, <span class="s">"SUCCESS"</span>);
+}</div></div>
+            <p class="small">Extraits raccourcis : gestion d'erreur et journalisation retirées.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:00, fin à 7:30. Aucun client Kafka dans le code. deal-service appelle events.publish ; EventPublisher envoie un POST HTTP au sidecar Dapr du même pod. Côté abonné, Dapr appelle /dapr/subscribe au démarrage pour connaître les sujets, puis pousse chaque message en POST sur la route, dans une enveloppe CloudEvents. Les services Python font la même chose avec FastAPI. Changer de courtier ne demande que de changer le composant Dapr.</div>
+    %%FOOT%%</section>
+
+    <!-- 8. Données -->
+    <section class="slide" data-sec="1">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Aucune base partagée : entre services, on ne garde que des identifiants</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 680" preserveAspectRatio="xMidYMid meet">
+            <g>
+              <rect class="db" x="0" y="40" width="470" height="270" rx="10"/><rect x="0" y="40" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="0" y="70" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="20" y="74">customers</text><text class="w" x="450" y="74" text-anchor="end" style="font-size:20px">customer-service</text>
+              <text class="m" x="20" y="130">id</text><text class="m" x="20" y="166">full_name</text><text class="m" x="20" y="202">email <tspan class="sm">(unique)</tspan></text><text class="m" x="20" y="238">phone, company, city</text><text class="m" x="20" y="274">created_at</text>
+            </g>
+            <g>
+              <rect class="db" x="615" y="40" width="470" height="270" rx="10"/><rect x="615" y="40" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="615" y="70" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="635" y="74">deals</text><text class="w" x="1065" y="74" text-anchor="end" style="font-size:20px">deal-service</text>
+              <text class="m" x="635" y="130">id</text><text class="m b" x="635" y="166" style="fill:#c2410c">customer_id</text><text class="m" x="635" y="202">title, amount <tspan class="sm">(TND)</tspan></text><text class="m" x="635" y="238">stage</text><text class="m" x="635" y="274">created_at, closed_at</text>
+            </g>
+            <g>
+              <rect class="db" x="1230" y="40" width="470" height="270" rx="10"/><rect x="1230" y="40" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="1230" y="70" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="1250" y="74">invoices</text><text class="w" x="1680" y="74" text-anchor="end" style="font-size:20px">invoice-service</text>
+              <text class="m" x="1250" y="130">id, number <tspan class="sm">(unique)</tspan></text><text class="m b" x="1250" y="166" style="fill:#c2410c">deal_id <tspan class="sm" style="font-weight:400">(unique)</tspan></text><text class="m b" x="1250" y="202" style="fill:#c2410c">customer_id</text><text class="m" x="1250" y="238">amount_excl_tax, vat</text><text class="m" x="1250" y="274">status, due_date</text>
+            </g>
+            <g>
+              <rect class="db" x="0" y="400" width="470" height="200" rx="10"/><rect x="0" y="400" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="0" y="430" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="20" y="434">activities</text><text class="w" x="450" y="434" text-anchor="end" style="font-size:20px">activity-service</text>
+              <text class="m b" x="20" y="490" style="fill:#c2410c">customer_id</text><text class="m" x="20" y="526">kind, subject, notes</text><text class="m" x="20" y="562">due_at, done</text>
+            </g>
+            <g>
+              <rect class="db" x="615" y="400" width="470" height="200" rx="10"/><rect x="615" y="400" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="615" y="430" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="635" y="434">products</text><text class="w" x="1065" y="434" text-anchor="end" style="font-size:20px">product-service</text>
+              <text class="m" x="635" y="490">id, sku <tspan class="sm">(unique)</tspan></text><text class="m" x="635" y="526">name, description</text><text class="m" x="635" y="562">unit_price, active</text>
+            </g>
+            <g>
+              <rect class="db" x="1230" y="400" width="470" height="200" rx="10"/><rect x="1230" y="400" width="470" height="50" rx="10" style="fill:#7a5c1e"/><rect x="1230" y="430" width="470" height="20" style="fill:#7a5c1e"/>
+              <text class="w b" x="1250" y="434">Redis</text><text class="w" x="1680" y="434" text-anchor="end" style="font-size:20px">notification-service</text>
+              <text class="m" x="1250" y="490">crm:notifications</text><text class="sm" x="1250" y="526">liste, 200 éléments au plus</text>
+            </g>
+            <g class="f" data-f="1">
+              <path class="ared" d="M612 160 H474"/>
+              <path class="ared" d="M1227 160 H1089"/>
+              <path class="ared" d="M1474 40 V12 H235 V36"/>
+              <path class="ared" d="M235 400 V314"/>
+              <text class="sm" x="0" y="660">Pointillés : un identifiant d'un autre service, sans clé étrangère. La cohérence passe par l'appel de vérification et par les événements.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">0:50, fin à 8:20. Cinq bases PostgreSQL et un Redis, chacune dans son StatefulSet. En orange, les colonnes qui pointent vers un autre service : ce ne sont pas des clés étrangères, la table clients est dans une autre base. deal_id est unique dans invoices : c'est ce qui empêche une double facture. Le coût : pas de jointure entre services.</div>
+    %%FOOT%%</section>
+
+    <!-- 9. Pod -->
+    <section class="slide" data-sec="2">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Chaque pod métier contient trois conteneurs : l'application, Envoy et Dapr</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 650" preserveAspectRatio="xMidYMid meet">
+            <g>
+              <rect class="box" x="0" y="70" width="330" height="96" rx="8"/><text class="b" x="20" y="110">HPA</text><text class="sm" x="20" y="144">1 à 5 pods, cible CPU 60 %</text>
+              <rect class="box" x="0" y="196" width="330" height="96" rx="8"/><text class="b" x="20" y="236">Deployment</text><text class="sm" x="20" y="270">image, 3 sondes, limites</text>
+              <rect class="box" x="0" y="322" width="330" height="96" rx="8"/><text class="b" x="20" y="362">Service</text><text class="sm" x="20" y="396">ClusterIP, port 8080</text>
+              <rect class="box" x="0" y="448" width="330" height="96" rx="8"/><text class="b" x="20" y="488">Secret <tspan class="m">crm-db</tspan></text><text class="sm" x="20" y="522">mot de passe en variable</text>
+              <path class="ar" d="M330 118 H436 M330 244 H436 M330 370 H436 M330 496 H436"/>
+            </g>
+            <rect class="zone" x="440" y="40" width="1260" height="530" rx="14" style="stroke-dasharray:0;fill:#f4f7fb"/>
+            <text class="zl" x="1684" y="72" text-anchor="end">pod customer-service</text>
+            <g>
+              <rect class="boxa" x="900" y="210" width="340" height="170" rx="10"/>
+              <text class="w b" x="1070" y="262" text-anchor="middle">application</text>
+              <text class="w" x="1070" y="300" text-anchor="middle" style="font-size:21px">Spring Boot, port 8080</text>
+              <text class="w" x="1070" y="334" text-anchor="middle" style="font-size:21px">mémoire 256 à 512 Mio</text>
+            </g>
+            <g class="f" data-f="1">
+              <path class="ar" d="M650 0 V208"/><text class="lbl" x="662" y="30">trafic entrant, mTLS</text>
+              <rect class="box" x="500" y="210" width="300" height="170" rx="10"/>
+              <text class="m b" x="650" y="262" text-anchor="middle">istio-proxy</text>
+              <text class="sm" x="650" y="300" text-anchor="middle">Envoy</text>
+              <text class="sm" x="650" y="334" text-anchor="middle">mTLS, délais, retries</text>
+              <path class="ar" d="M800 295 H898"/>
+            </g>
+            <g class="f" data-f="2">
+              <path class="are" d="M1240 295 H1338"/><text class="lble" x="1289" y="282" text-anchor="middle">:3500</text>
+              <rect class="ev" x="1340" y="210" width="300" height="170" rx="10"/>
+              <text class="m b" x="1490" y="262" text-anchor="middle" style="fill:#c2410c">daprd</text>
+              <text class="sm" x="1490" y="300" text-anchor="middle">publie, s'abonne</text>
+              <text class="sm" x="1490" y="334" text-anchor="middle">128 Mio au plus</text>
+              <path class="are" d="M1490 380 V610"/><text class="lble" x="1504" y="630">Kafka (crm-data)</text>
+              <text class="zl" x="460" y="550">istio-proxy et daprd sont injectés à la création du pod : READY 3/3.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">1:00, fin à 9:20. Au centre, la seule chose que j'écris : l'application. Clic 1 : Istio injecte un proxy Envoy, qui reçoit tout le trafic entrant en mTLS. Clic 2 : Dapr injecte daprd, que l'application appelle sur le port 3500 pour publier. À gauche, les ressources Kubernetes générées par tools/gen_k8s.py, identiques pour les neuf services. Trois sondes : démarrage (jusqu'à 3 minutes pour Spring Boot), vivacité, disponibilité.</div>
+    %%FOOT%%</section>
+
+    <!-- 10. Istio -->
+    <section class="slide" data-sec="2">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Istio impose le chiffrement et les nouvelles tentatives en YAML, sans changer le code</h1>
+        <div class="content"><div class="grid g55" style="align-items:start">
+          <div class="stack">
+            <div><div class="codecap"><b>k8s/60-istio.yaml</b> · mTLS dans tout l'espace crm</div>
+<div class="code"><span class="k">kind</span>: PeerAuthentication
+<span class="k">metadata</span>:
+  <span class="k">name</span>: default
+  <span class="k">namespace</span>: crm
+<span class="k">spec</span>:
+  <span class="k">mtls</span>: {<span class="k">mode</span>: <span class="g">STRICT</span>}</div></div>
+            <p class="txt">Un pod sans certificat du maillage ne peut appeler <span class="hl">aucun</span> service de l'espace <code>crm</code> (diapo 12).</p>
+          </div>
+          <div class="stack f" data-f="1">
+            <div><div class="codecap"><b>k8s/60-istio.yaml</b> · vers customer-service et deal-service</div>
+<div class="code"><span class="k">kind</span>: VirtualService
+<span class="k">spec</span>:
+  <span class="k">retries</span>:
+    <span class="k">attempts</span>: <span class="a">2</span>
+    <span class="k">perTryTimeout</span>: <span class="a">2s</span>
+    <span class="k">retryOn</span>: <span class="s">"5xx,connect-failure,reset"</span>
+<span class="c">---</span>
+<span class="k">kind</span>: DestinationRule
+<span class="k">spec</span>:
+  <span class="k">trafficPolicy</span>:
+    <span class="k">outlierDetection</span>:
+      <span class="k">consecutive5xxErrors</span>: <span class="a">3</span>
+      <span class="k">baseEjectionTime</span>: <span class="a">30s</span></div></div>
+            <p class="small">Extraits : hôtes et routes retirés. Entrée : délai maximal de 10 s sur <code>/api/</code>.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:00, fin à 10:20. À gauche, quatre lignes suffisent pour chiffrer tout le trafic entre pods. À droite : si customer-service renvoie une 5xx, Envoy réessaie deux fois, 2 secondes par tentative ; un pod qui enchaîne trois 5xx est écarté 30 secondes. Ça vaut pour Java comme pour Python. Le mTLS de Dapr est désactivé : avec Istio, le trafic aurait été chiffré deux fois.</div>
+    %%FOOT%%</section>
+
+    <!-- 11. Reprise après panne -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Facturation arrêtée : la facture arrive quand même, 46 s après l'affaire gagnée</h1>
+        <div class="content"><div class="grid g73">
+          <svg class="dg" viewBox="0 0 1120 600" preserveAspectRatio="xMidYMid meet">
+            <path class="axis" d="M40 300 H1090" style="stroke-width:3"/>
+            <g>
+              <circle cx="80" cy="300" r="12" style="fill:#a3262a"/>
+              <text class="b" x="80" y="250" text-anchor="middle">t0</text>
+              <text x="80" y="360" text-anchor="middle" class="m" style="font-size:20px">invoice-service</text>
+              <text x="80" y="390" text-anchor="middle" class="sm">réduit à 0 pod</text>
+            </g>
+            <g class="f" data-f="1">
+              <circle cx="380" cy="300" r="12" style="fill:#0d3b6e"/>
+              <text x="380" y="360" text-anchor="middle">affaire de 7 250,000 TND</text>
+              <text x="380" y="390" text-anchor="middle" class="sm">passée à Gagnée : 200</text>
+              <rect class="ev" x="300" y="130" width="420" height="70" rx="10"/>
+              <text class="lble" x="510" y="160" text-anchor="middle">deal-won</text>
+              <text class="sm" x="510" y="188" text-anchor="middle">attend sur le disque de Kafka</text>
+              <path class="are" d="M380 288 V204"/>
+            </g>
+            <g class="f" data-f="2">
+              <circle cx="780" cy="300" r="12" style="fill:#1d6b3a"/>
+              <text x="780" y="360" text-anchor="middle">service relancé</text>
+              <text x="780" y="390" text-anchor="middle" class="sm">reprend au dernier message lu</text>
+              <path class="are" d="M720 165 C800 165 960 170 990 286"/>
+              <circle cx="1000" cy="300" r="14" style="fill:#1d6b3a"/>
+              <text x="1000" y="460" text-anchor="middle" class="m b" style="font-size:20px">FAC-2026-0002</text>
+              <text x="1000" y="490" text-anchor="middle" class="sm">8 627,500 TND TTC</text>
+              <path d="M380 540 H1000" style="stroke:#0d3b6e;stroke-width:2.5" marker-start="url(#ah)" marker-end="url(#ah)"/>
+              <text class="b" x="690" y="580" text-anchor="middle" style="fill:#0d3b6e">46 s</text>
+            </g>
+          </svg>
+          <div class="stack f" data-f="3">
+            <h2 class="sub">Et si l'événement arrive deux fois ?</h2>
+            <div class="codecap"><b>invoice-service</b> · InvoiceService.java</div>
+<div class="code" style="font-size:19px"><span class="k">if</span> (repo.existsByDealId(dealId))
+    <span class="k">return</span> Optional.empty();</div>
+            <p class="txt">Même <code>deal-won</code> envoyé deux fois : <span class="ok">une seule facture</span>, <code>FAC-2026-0001</code>.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:20, fin à 11:40. Le test qui justifie Kafka. t0 : j'arrête invoice-service. Clic 1 : le commercial passe une affaire à Gagnée, sa requête réussit, l'événement reste dans Kafka. Clic 2 : je relance le service ; il reprend au dernier message lu et crée la facture, 46 secondes après le passage à Gagnée. Clic 3 : Kafka peut livrer un message deux fois ; le service vérifie d'abord qu'aucune facture n'existe pour cette affaire.</div>
+    %%FOOT%%</section>
+
+    <!-- 12. mTLS -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Sans certificat du maillage, la connexion est coupée avant d'atteindre l'application</h1>
+        <p class="lead">Même requête <code>GET /actuator/health</code> vers <code>customer-service</code>, envoyée depuis deux pods.</p>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 600" preserveAspectRatio="xMidYMid meet">
+            <rect class="zone" x="1120" y="40" width="580" height="470" rx="14" style="stroke-dasharray:0"/>
+            <text class="zl" x="1686" y="72" text-anchor="end">pod customer-service</text>
+            <rect class="box" x="1160" y="110" width="220" height="340" rx="10"/><text class="m b" x="1270" y="260" text-anchor="middle">istio-proxy</text><text class="sm" x="1270" y="294" text-anchor="middle">STRICT</text>
+            <rect class="boxa" x="1440" y="190" width="220" height="180" rx="10"/><text class="w b" x="1550" y="286" text-anchor="middle">application</text>
+            <g class="f" data-f="1">
+              <rect class="zone" x="0" y="40" width="560" height="190" rx="14" style="stroke-dasharray:0"/>
+              <text class="zl" x="20" y="72">pod deal-service, dans le maillage</text>
+              <rect class="box" x="30" y="100" width="230" height="100" rx="8"/><text class="b" x="145" y="158" text-anchor="middle">application</text>
+              <rect class="box" x="300" y="100" width="230" height="100" rx="8"/><text class="m b" x="415" y="158" text-anchor="middle">istio-proxy</text>
+              <path class="ar" d="M260 150 H298"/>
+              <path class="arg" d="M530 150 H1156"/><text class="b" x="840" y="135" text-anchor="middle" style="fill:#1d6b3a">mTLS</text>
+              <path class="arg" d="M1380 280 H1436"/>
+              <text class="m" x="600" y="200" style="font-size:20px;fill:#1d6b3a">curl → HTTP 200 {"status":"UP"}</text>
+            </g>
+            <g class="f" data-f="2">
+              <rect class="zdata" x="0" y="300" width="560" height="190" rx="14" style="stroke-dasharray:0"/>
+              <text class="zl" x="20" y="332">pod customers-db-0, espace crm-data, sans proxy</text>
+              <rect class="db" x="30" y="360" width="500" height="100" rx="8"/><text class="b" x="280" y="418" text-anchor="middle">bash /dev/tcp</text>
+              <path class="arb" d="M530 410 H1150"/><text class="b" x="840" y="395" text-anchor="middle" style="fill:#a3262a">HTTP en clair</text>
+              <path d="M1135 395 l30 30 M1165 395 l-30 30" style="stroke:#a3262a;stroke-width:5"/>
+              <text class="m" x="600" y="460" style="font-size:20px;fill:#a3262a">Connection reset by peer</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">0:50, fin à 12:30. Clic 1 : depuis deal-service, le proxy présente un certificat du maillage : HTTP 200. Clic 2 : depuis le pod PostgreSQL, qui n'a pas de proxy, la requête part en clair et le proxy de customer-service coupe la connexion avant l'application. Un attaquant qui prend un pod hors du maillage ne peut appeler aucun service.</div>
+    %%FOOT%%</section>
+
+    <!-- 13. HPA -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Sous charge, l'HPA passe de 1 à 5 pods et aucune requête n'échoue</h1>
+        <div class="content"><div class="grid g64">
+          <div style="height:100%">%%HPA_SVG%%</div>
+          <div class="stack">
+            <div class="codecap"><b>k8s/50-hpa.yaml</b></div>
+<div class="code" style="font-size:19px"><span class="k">minReplicas</span>: <span class="a">1</span>
+<span class="k">maxReplicas</span>: <span class="a">5</span>
+<span class="k">averageUtilization</span>: <span class="a">60</span>   <span class="c"># % du CPU demandé</span>
+<span class="k">stabilizationWindowSeconds</span>: <span class="a">60</span></div>
+            <p class="txt">k6 impose de 10 à 150 req/s en 60 s, tient 120 s, puis redescend en 30 s.</p>
+            <div class="figs f" data-f="3">
+              <div><b>43 s</b><span>entre la demande de 5 pods (60 s) et leur disponibilité (103 s) : le démarrage de Spring Boot</span></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:20, fin à 13:50. Essai 1. En haut, le CPU moyen vu par l'HPA, en bas le nombre de pods. Clic 1 : le CPU dépasse la cible de 60 % ; l'HPA demande 3 pods à 60 s, puis 5 à 76 s. Clic 2 : les pods ne sont prêts qu'à 103 s ; le pic à 735 % tombe pendant ce temps. Clic 3 : c'est la limite principale ici, le démarrage de la JVM. Retour à 1 pod à 317 s, après la fenêtre de stabilisation.</div>
+    %%FOOT%%</section>
+
+    <!-- 14. k6 -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Deux essais, 49 984 requêtes, aucun échec ; le p95 divisé par quatre avec des JVM chaudes</h1>
+        <div class="content"><div class="grid g64">
+          <table class="tb">
+            <tr><th>Mesure k6</th><th class="n">Essai 1</th><th class="n">Essai 2</th></tr>
+            <tr><td>Requêtes envoyées</td><td class="n">24 970</td><td class="n">25 014</td></tr>
+            <tr><td>Requêtes en échec</td><td class="n ok">0</td><td class="n ok">0</td></tr>
+            <tr><td>Débit moyen</td><td class="n">118,9 req/s</td><td class="n">119,0 req/s</td></tr>
+            <tr><td>Latence médiane</td><td class="n">5,5 ms</td><td class="n">7,1 ms</td></tr>
+            <tr><td>Latence p95</td><td class="n">200,6 ms</td><td class="n hl">46,0 ms</td></tr>
+            <tr><td>Latence maximale</td><td class="n">2,16 s</td><td class="n">1,68 s</td></tr>
+          </table>
+          <div class="stack">
+            <p class="txt">Seuils fixés dans le scénario : moins de 1 % d'échecs et p95 sous 500 ms. Les deux essais les respectent.</p>
+            <p class="txt">L'essai 1 partait de JVM froides : les nouveaux pods compilaient encore leur code pendant les premières requêtes.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">0:50, fin à 14:40. Deux essais successifs avec le même scénario. Aucun échec. Le p95 passe de 200 à 46 ms au deuxième essai : la JVM a déjà compilé le code chaud. Les requêtes traversent toute la chaîne : Istio, passerelle avec vérification du jeton, customer-service, PostgreSQL.</div>
+    %%FOOT%%</section>
+
+    <!-- 15. Supervision -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Grafana et Kiali montrent la même charge, vue par les métriques et par le trafic</h1>
+        <div class="content"><div class="grid g64" style="align-items:start">
+          <div><div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:3000 · CRM – vue d'ensemble</span></div><img src="%%IMG:grafana-crop.png%%" alt="Tableau de bord Grafana"></div>
+          <p class="cap">Essai 2 : débit par service, p95, pods prêts, événements Kafka.</p></div>
+          <div class="f" data-f="1"><div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:20001/kiali</span></div><img src="%%IMG:kiali-crop.jpg%%" alt="Graphe Kiali"></div>
+          <p class="cap">Kiali : 130,8 req/s entrantes, 100 % de succès.</p>
+          <p class="small" style="margin-top:22px">Le tableau de bord est généré par <code>tools/gen_dashboard.py</code> et chargé au démarrage de Grafana.</p></div>
+        </div></div>
+      </div>
+      <div class="notes">0:50, fin à 15:30. Grafana : métriques Istio, Micrometer et une métrique métier, le nombre d'événements reçus par notification-service. Kiali : le graphe des appels réels pendant le test, avec le taux de succès sur chaque flèche. Les deux sont en NodePort, accessibles depuis la machine.</div>
+    %%FOOT%%</section>
+
+    <!-- Lien synchrone en panne -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Service clients arrêté : la v1.0.0 accusait le client, la v1.1.0 dit la vérité</h1>
+        <div class="content"><div class="grid g55" style="align-items:start">
+          <div class="stack">
+            <h2 class="sub ko">v1.0.0 : toute erreur devient « client inexistant »</h2>
+<div class="code" style="font-size:19px">POST /api/deals  <span class="r">→ 400</span> en 1,17 s
+<span class="s">"Le client 5 n'existe pas"</span></div>
+            <p class="small">Le client 5 existait ; seul <code>customer-service</code> était arrêté.</p>
+            <h2 class="sub ok" style="margin-top:10px">v1.1.0 : appel par Dapr, 404 et panne distingués</h2>
+<div class="code" style="font-size:19px">POST /api/deals  <span class="a">→ 503</span> en 2,37 s
+<span class="s">"Le service clients ne répond pas.
+ L'affaire n'a pas été créée ; réessayez…"</span></div>
+          </div>
+          <div class="stack">
+            <svg class="dg" viewBox="0 0 760 420" style="height:420px">
+              <text class="b" x="0" y="26">Durée des 7 essais successifs (v1.1.0)</text>
+              <line x1="70" x2="740" y1="360" y2="360" class="axis"/>
+              <g>
+                <rect x="90" y="88" width="62" height="272" style="fill:#0d3b6e"/><text x="121" y="78" text-anchor="middle">2,37 s</text><text class="sm" x="166" y="120">3 tentatives</text>
+                <rect x="182" y="351" width="62" height="9" style="fill:#c2410c"/><rect x="274" y="349" width="62" height="11" style="fill:#c2410c"/>
+                <rect x="366" y="349" width="62" height="11" style="fill:#c2410c"/><rect x="458" y="352" width="62" height="8" style="fill:#c2410c"/>
+                <rect x="550" y="354" width="62" height="6" style="fill:#c2410c"/><rect x="642" y="355" width="62" height="5" style="fill:#c2410c"/>
+                <text class="sm" x="121" y="392" text-anchor="middle">1</text><text class="sm" x="213" y="392" text-anchor="middle">2</text><text class="sm" x="305" y="392" text-anchor="middle">3</text><text class="sm" x="397" y="392" text-anchor="middle">4</text><text class="sm" x="489" y="392" text-anchor="middle">5</text><text class="sm" x="581" y="392" text-anchor="middle">6</text><text class="sm" x="673" y="392" text-anchor="middle">7</text>
+                <text x="443" y="300" text-anchor="middle" style="fill:#c2410c">disjoncteur ouvert :</text>
+                <text x="443" y="330" text-anchor="middle" style="fill:#c2410c">0,04 à 0,10 s</text>
+              </g>
+            </svg>
+            <p class="small">Lectures <code>GET /api/deals</code> : 200 pendant toute la panne. Politique Dapr : 2 s par tentative, 2 nouvelles tentatives, disjoncteur.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:10, fin à 16:40. Point « problèmes du lien synchrone ». J'ai arrêté customer-service et tenté de créer une affaire. En 1.0.0, le code prenait toute réponse non 200 pour un client inexistant : le message était faux. En 1.1.0, l'appel passe par l'invocation Dapr ; 404 veut dire client inexistant, le reste donne 503 avec un message utile. Le premier appel fait trois tentatives, puis le disjoncteur s'ouvre et les suivants sont refusés en moins d'un dixième de seconde. Le lien asynchrone, lui, ne bloque jamais le commercial : la facture arrive en retard (diapo 12).</div>
+    %%FOOT%%</section>
+
+    <!-- Exploitation et nouvelles versions -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Trois changements de version sous 20 req/s : aucune requête en échec</h1>
+        <div class="content"><div class="grid g55" style="align-items:start">
+          <div class="stack">
+            <div class="codecap"><b>exploitation</b> · tools/svc.sh</div>
+<div class="code" style="font-size:19px">tools/svc.sh status
+tools/svc.sh stop    product-service   <span class="c"># 5,9 s</span>
+tools/svc.sh start   product-service   <span class="c"># 18,6 s</span>
+tools/svc.sh restart product-service   <span class="c"># 18,6 s</span>
+tools/svc.sh certs                     <span class="c"># diapo 19</span></div>
+            <div class="codecap" style="margin-top:6px"><b>nouvelle version</b> · deal-service 1.0.0 → 1.1.0</div>
+<div class="code" style="font-size:19px">kubectl apply -f k8s/31-deal-service.yaml   <span class="c"># 62,5 s</span>
+kubectl rollout undo deploy/deal-service    <span class="c"># 55,4 s</span>
+kubectl apply -f k8s/31-deal-service.yaml   <span class="c"># 59,2 s</span>
+kubectl rollout history deploy/deal-service</div>
+          </div>
+          <div class="stack">
+            <div class="figs">
+              <div><b>0 / 5 575</b><span>requêtes en échec pendant les trois changements (k6, 280 s)</span></div>
+              <div><b>maxSurge 1</b><span>le nouveau pod démarre à côté de l'ancien</span></div>
+              <div><b>maxUnavailable 0</b><span>l'ancien ne s'arrête qu'une fois le nouveau prêt</span></div>
+            </div>
+            <p class="small">Latence pendant les changements : médiane 22 ms, p95 77,6 ms, max 3,41 s (premières requêtes d'un pod neuf).</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:10, fin à 17:50. Exploitation : svc.sh regroupe arrêt, démarrage, redémarrage, journaux et contrôle des certificats ; chaque commande attend la fin et affiche sa durée. Nouvelle version : la 1.1.0 de deal-service, celle de la diapo précédente. Pendant que k6 envoie 20 requêtes par seconde, passage en 1.1.0, retour arrière, puis retour en 1.1.0. Aucune requête en échec. Le rollout undo sert en urgence ; ensuite on corrige dans le dépôt et on refait apply.</div>
+    %%FOOT%%</section>
+
+    <!-- Incident des certificats -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Incident réel : réparé en 3 min 42 s, mais détecté avec près de 4 heures de retard</h1>
+        <div class="content">
+          <svg class="dg" viewBox="0 0 1700 470" preserveAspectRatio="xMidYMid meet">
+            <path class="axis" d="M20 230 H1680" style="stroke-width:3"/>
+            <rect x="330" y="214" width="560" height="32" rx="4" style="fill:#e3e8ef"/>
+            <text class="sm" x="610" y="276" text-anchor="middle">machine en veille</text>
+            <rect x="890" y="214" width="610" height="32" rx="4" style="fill:#f9e6e6"/>
+            <text class="sm" x="1195" y="276" text-anchor="middle" style="fill:#a3262a">CRM en 503, personne ne le voit</text>
+            <g><circle cx="60" cy="230" r="11" style="fill:#0d3b6e"/><text class="b" x="60" y="190" text-anchor="middle">25/12 21 h 10</text><text class="sm" x="60" y="320" text-anchor="middle">certificats émis</text><text class="sm" x="60" y="346" text-anchor="middle">valables 24 h</text></g>
+            <g><circle cx="330" cy="230" r="11" style="fill:#47505c"/><text class="b" x="330" y="190" text-anchor="middle">26/12 16 h 57</text><text class="sm" x="330" y="320" text-anchor="middle">mise en veille</text></g>
+            <g><circle cx="560" cy="230" r="11" style="fill:#a3262a"/><text class="b" x="560" y="150" text-anchor="middle">26/12 21 h 11</text><text class="sm" x="560" y="120" text-anchor="middle">certificats expirés</text></g>
+            <g><circle cx="890" cy="230" r="11" style="fill:#a3262a"/><text class="b" x="890" y="190" text-anchor="middle">27/12 17 h 05</text><text class="sm" x="890" y="320" text-anchor="middle">réveil : pas de</text><text class="sm" x="890" y="346" text-anchor="middle">renouvellement</text></g>
+            <g class="f" data-f="1"><circle cx="1500" cy="230" r="11" style="fill:#c2410c"/><text class="b" x="1500" y="150" text-anchor="middle">20 h 52</text><text class="sm" x="1500" y="120" text-anchor="middle">panne constatée</text></g>
+            <g class="f" data-f="2"><circle cx="1640" cy="230" r="13" style="fill:#1d6b3a"/><text class="b" x="1640" y="190" text-anchor="middle">20 h 57</text><text class="sm" x="1640" y="320" text-anchor="middle">tools/renew_mesh.sh</text><text class="sm" x="1640" y="346" text-anchor="middle">CRM en 200</text></g>
+            <g class="f" data-f="3"><text class="b" x="1195" y="420" text-anchor="middle" style="fill:#a3262a">3 h 47 de détection</text><text class="b" x="1570" y="420" text-anchor="middle" style="fill:#1d6b3a">3 min 42 s</text></g>
+          </svg>
+        </div>
+      </div>
+      <div class="notes">1:10, fin à 19:00. Maintenance, cas réel. Le 27, tout répondait 503 : le proxy d'entrée refusait les certificats des pods, expirés la veille. La machine était en veille au moment où ils devaient être renouvelés. Réparation : recréer les pods un par un pour obtenir des certificats neufs, 3 min 42 s. Le vrai problème est la détection : près de 4 heures sans que personne ne le voie. Grafana montrait les erreurs, mais personne ne regardait : il faut une alerte. svc.sh certs vérifie maintenant l'expiration.</div>
+    %%FOOT%%</section>
+
+    <!-- MTTR -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">MTTR mesuré : le démarrage Java fixe le temps de réparation, un second pod l'efface</h1>
+        <div class="content"><div class="grid g73">
+          <div style="height:100%">%%MTTR_SVG%%</div>
+          <div class="stack">
+            <p class="txt"><b>MTTF</b> : temps moyen avant panne<br><b>MTTR</b> : temps moyen de réparation<br><b>MTBF</b> = MTTF + MTTR</p>
+            <div class="figs f" data-f="1">
+              <div><b>0 / 990</b><span>requêtes en échec quand un pod sur deux est supprimé</span></div>
+            </div>
+            <p class="small f" data-f="2">Une seule panne non provoquée en trois jours : trop peu pour un MTBF chiffré. Avec 1 pod et 28 s de MTTR, 99,9 % impose au plus une panne toutes les 7,8 h.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:20, fin à 20:20. Je provoque deux pannes : le processus qui plante, ou le pod supprimé, et un sondeur mesure le temps jusqu'à la première réponse 200. Le démarrage domine : 17 à 27 s pour Spring Boot, 3 s pour FastAPI. Plantages rapprochés : le kubelet espace les relances, jusqu'à 31 s d'attente. Clic : avec deux pods, la suppression d'un pod ne fait échouer aucune requête. Clic : le MTBF demande des mois d'observation ; je ne l'invente pas, je m'en sers pour planifier.</div>
+    %%FOOT%%</section>
+
+    <!-- Capacité -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">La machine porterait 16 pods ; la base les arrête à 10</h1>
+        <div class="content"><div class="grid g64">
+          <svg class="dg" viewBox="0 0 1020 470" preserveAspectRatio="xMidYMid meet">
+            <g>
+              <line x1="420" x2="420" y1="20" y2="400" class="axis"/>
+              <text x="405" y="98" text-anchor="end">requêtes Kubernetes</text>
+              <rect x="420" y="70" width="528" height="46" style="fill:#c9d0da"/><text class="b" x="960" y="102">24</text>
+              <text x="405" y="208" text-anchor="end">mémoire réelle (estimée)</text>
+              <rect x="420" y="180" width="352" height="46" style="fill:#c9d0da"/><text class="b" x="784" y="212">16</text>
+              <text x="405" y="318" text-anchor="end">connexions PostgreSQL</text>
+              <rect class="f" data-f="1" x="420" y="290" width="220" height="46" style="fill:#0d3b6e"/><text class="b f" data-f="1" x="652" y="322" style="fill:#0d3b6e">10</text>
+              <line x1="530" x2="530" y1="40" y2="380" style="stroke:#c2410c;stroke-width:3;stroke-dasharray:9 7"/>
+              <text x="540" y="380" style="fill:#c2410c">HPA : 5 au plus</text>
+              <text class="sm" x="420" y="440">pods customer-service (1 pod = 22 px)</text>
+            </g>
+          </svg>
+          <div class="stack">
+            <p class="txt">Un pod demande 424 Mio, en consomme 305. Montée pas à pas jusqu'au blocage.</p>
+            <div class="code f" data-f="1" style="font-size:18px;white-space:pre-wrap">11e pod : FATAL: sorry,
+too many clients already</div>
+            <p class="small f" data-f="1">100 connexions PostgreSQL, 10 par pod Spring Boot. La limite est en aval, pas sur le nœud.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:10, fin à 21:30. tools/capacity.sh ajoute un pod à la fois et s'arrête si la mémoire libre passe sous 700 Mo. Kubernetes raisonne sur les requêtes : il accepterait 24 pods. La mémoire réelle du poste en laisserait environ 16. Clic : mais le 11e pod plante, la base customers refuse la 101e connexion. Chaque pod Spring Boot ouvre 10 connexions. Le maximum de l'HPA, 5, reste en dessous. Pour aller plus loin : pool plus petit, max_connections plus haut, ou PgBouncer.</div>
+    %%FOOT%%</section>
+
+    <!-- Salle de contrôle -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Salle de contrôle : on casse le CRM en direct et on le regarde se réparer</h1>
+        <div class="content"><div class="grid g73">
+          <div><div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:8088/control/</span></div><img src="%%IMG:salle-controle.jpg%%" alt="Salle de contrôle pendant une panne"></div>
+          <p class="cap">Neuf secondes après la suppression du pod de customer-service.</p></div>
+          <div class="stack">
+            <ul class="plain">
+              <li>Chaque point : une requête réelle, verte ou rouge.</li>
+              <li>Boutons : supprimer un pod, arrêter, couper un lien (Istio), latence.</li>
+              <li>Chronomètre de réparation et factures en attente dans Kafka.</li>
+            </ul>
+            <p class="small f" data-f="1">Garde-fous : jeton <code>ADMIN</code> exigé (le compte commercial reçoit 403) ; rôle Kubernetes limité à l'espace <code>crm</code>.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:00, fin à 22:30. Neuvième microservice, control-service. Il joue l'activité d'un commercial, 6 requêtes par seconde, et chaque requête se déplace sur la carte. Les boutons provoquent de vraies pannes sur le cluster. Le CRM réagit, puis se répare, et le temps est mesuré. Pendant la démonstration, je vous propose de cliquer vous-même.</div>
+    %%FOOT%%</section>
+
+    <!-- 16. Démonstration -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Démonstration : d'un nouveau client à la facture, puis la salle de contrôle</h1>
+        <div class="content"><div class="grid g55">
+          <ol class="steps">
+            <li>Créer un client : l'appel de bienvenue apparaît dans « À faire ».</li>
+            <li>Créer une affaire pour lui et la passer à Gagnée.</li>
+            <li>Ouvrir Factures : la facture avec la TVA est là ; trois notifications.</li>
+            <li>Salle de contrôle : supprimer un pod, arrêter la facturation, couper le lien.</li>
+            <li>Lancer k6 et suivre les pods dans Grafana.</li>
+          </ol>
+          <div class="term"><div class="tbar"><i></i><i></i><i></i><span>terminal</span></div>
+<div class="code"><span class="c"># 4. salle de contrôle</span>
+localhost:8088/control/
+<span class="c"># 5. charge et autoscaling</span>
+k6 run loadtest/customers.js
+tools/watch_hpa.sh
+
+<span class="c"># adresses</span>
+localhost:8088    interface et API
+localhost:3000    Grafana
+localhost:20001   Kiali</div></div>
+        </div></div>
+      </div>
+      <div class="notes">3:30, fin à 26:00. Démo en direct. Étape 4 : proposer au professeur de cliquer lui-même dans la salle de contrôle. Lancer k6 dès la fin de l'étape 4 et le regarder dans la salle de contrôle (les points de pods passent de 1 à 5) : les pods mettent environ 1 min 45 à être prêts, montrer Grafana pendant ce temps. Si le cluster ne répond pas, passer la vidéo de démonstration.</div>
+    %%FOOT%%</section>
+
+    <!-- 17. Limites -->
+    <section class="slide" data-sec="5">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Pour la production, il manque plusieurs nœuds, deux pods par service et des alertes</h1>
+        <div class="content">
+          <table class="tb">
+            <tr><th>Limite</th><th>Conséquence</th><th>Piste</th></tr>
+            <tr><td>Cluster kind à un nœud</td><td>l'HPA ajoute des pods, jamais de machines</td><td>Cluster Autoscaler sur un cluster managé</td></tr>
+            <tr><td>Un broker Kafka, une instance par base</td><td>la perte d'une instance arrête le service</td><td>3 brokers, PostgreSQL répliqué</td></tr>
+            <tr><td>Rôles non vérifiés</td><td>un commercial a tous les droits</td><td>règles par route dans <code>api-gateway</code></td></tr>
+            <tr><td>Comptes en variables d'environnement</td><td>un nouvel utilisateur demande un redéploiement</td><td>fournisseur OIDC (Keycloak)</td></tr>
+            <tr><td>Un pod par service</td><td>chaque panne de pod se voit, 18 à 28 s</td><td>2 pods au minimum pour les services appelés</td></tr>
+            <tr><td>Aucune alerte</td><td>incident vu 3 h 47 après le début</td><td>alerte Prometheus sur les 5xx de l'entrée</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">1:00, fin à 27:00. Dire les limites avant qu'on me les pose. La plus visible : un seul nœud, donc l'autoscaling s'arrête à la capacité de ma machine. Les deux mesures qui amélioreraient le plus la disponibilité sont les deux dernières lignes, tirées des tests de la partie Administration.</div>
+    %%FOOT%%</section>
+
+    <!-- 18. Bilan -->
+    <section class="slide" data-sec="5">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Chaque choix technique a un coût, et je l'ai mesuré sur le cluster</h1>
+        <div class="content">
+          <table class="tb">
+            <tr><th>Choix</th><th>Ce qu'il apporte</th><th>Ce qu'il coûte</th></tr>
+            <tr><td>Kafka plutôt que RabbitMQ</td><td>un service arrêté rattrape ses événements</td><td>457 Mio au repos, contre 27 à 45 Mio par PostgreSQL</td></tr>
+            <tr><td>Dapr</td><td>aucune bibliothèque Kafka dans le code</td><td>un conteneur de plus par pod, 128 Mio au plus</td></tr>
+            <tr><td>Istio</td><td>mTLS et nouvelles tentatives en YAML, Java comme Python</td><td>un proxy par pod et un plan de contrôle</td></tr>
+            <tr><td>Une base par service</td><td>chaque service change son schéma seul</td><td>pas de jointure, cohérence par événements</td></tr>
+            <tr><td>Spring Boot</td><td>JPA, validation, Actuator, Micrometer</td><td>43 s avant qu'un nouveau pod soit prêt</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">1:00, fin à 28:00. Conclure sur les compromis plutôt que sur un résumé. Chaque ligne a un chiffre mesuré ou une conséquence vue pendant les tests. Puis ouvrir aux questions.</div>
+    %%FOOT%%</section>
+
+  </div>
+</div>
+
+<div id="presenter">
+  <div class="topbar"><span class="clock" id="pclock">00:00</span><span class="pnum" id="ppos"></span></div>
+  <div class="now"><div class="mini" id="pnow"></div></div>
+  <div class="next"><h4>Diapo suivante</h4><div class="mini" id="pnext"></div></div>
+  <div class="notes-p" id="pnotes"></div>
+</div>
+<div class="hint">← → naviguer · F plein écran · P présentateur</div>
+
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var slides = Array.prototype.slice.call(stage.querySelectorAll('.slide'));
+  var i = 0, step = 0;
+  var showAll = /[?&](audit|static)/.test(location.search);
+
+  function scale() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = 'scale(' + s + ')';
+    stage.style.left = ((window.innerWidth - 1920 * s) / 2) + 'px';
+    stage.style.top = ((window.innerHeight - 1080 * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', scale); scale();
+
+  function maxStep(n) {
+    var m = 0;
+    slides[n].querySelectorAll('.f').forEach(function (e) { m = Math.max(m, parseInt(e.getAttribute('data-f') || '1', 10)); });
+    return m;
+  }
+  function showSteps(sl, k) {
+    sl.querySelectorAll('.f').forEach(function (e) { e.classList.toggle('on', parseInt(e.getAttribute('data-f') || '1', 10) <= k); });
+  }
+  function secOf(n) { return parseInt(slides[n].getAttribute('data-sec') || '0', 10); }
+  function paint() {
+    slides.forEach(function (sl, n) { sl.classList.toggle('active', n === i); });
+    showSteps(slides[i], showAll ? 99 : step);
+    var cur = secOf(i);
+    slides[i].querySelectorAll('.sections button').forEach(function (b, k) { b.classList.toggle('on', k === cur); });
+    slides[i].querySelectorAll('.foot .num').forEach(function (e) { e.textContent = (i + 1) + ' / ' + slides.length; });
+    if (presenterOn) paintPresenter();
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  function go(n, k) { i = Math.max(0, Math.min(slides.length - 1, n)); step = (k === 'all') ? maxStep(i) : (k || 0); paint(); }
+  function next() { if (!showAll && step < maxStep(i)) { step++; paint(); } else if (i < slides.length - 1) go(i + 1, 0); }
+  function prev() { if (!showAll && step > 0) { step--; paint(); } else if (i > 0) go(i - 1, 'all'); }
+
+  stage.addEventListener('click', function (e) {
+    var b = e.target.closest('.sections button'); if (!b) return;
+    var idx = Array.prototype.indexOf.call(b.parentNode.children, b);
+    for (var n = 0; n < slides.length; n++) { if (secOf(n) === idx) { go(n, 0); break; } }
+  });
+
+  var presenterOn = false, start = null, timer = null;
+  var P = document.getElementById('presenter');
+  function fmt(ms) { var s = Math.floor(ms / 1000); return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2); }
+  function miniClone(host, n) {
+    host.innerHTML = '';
+    if (n < 0 || n >= slides.length) return;
+    var c = slides[n].cloneNode(true); c.classList.add('active'); c.style.position = 'relative';
+    showSteps(c, 99);
+    host.appendChild(c);
+    var hw = host.parentNode.clientWidth, hh = host.parentNode.clientHeight;
+    host.style.transform = 'scale(' + Math.min(hw / 1920, hh / 1080) + ')';
+  }
+  function paintPresenter() {
+    miniClone(document.getElementById('pnow'), i);
+    miniClone(document.getElementById('pnext'), i + 1);
+    var note = slides[i].querySelector('.notes');
+    document.getElementById('pnotes').textContent = note ? note.textContent : '';
+    var m = maxStep(i);
+    document.getElementById('ppos').textContent = 'Diapo ' + (i + 1) + ' / ' + slides.length + (m ? ' · étape ' + step + ' / ' + m : '');
+  }
+  function togglePresenter() {
+    presenterOn = !presenterOn; P.classList.toggle('on', presenterOn);
+    if (presenterOn) { if (!start) start = Date.now(); timer = setInterval(function () { document.getElementById('pclock').textContent = fmt(Date.now() - start); }, 500); paintPresenter(); }
+    else { clearInterval(timer); }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { next(); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { prev(); e.preventDefault(); }
+    else if (e.key === 'Home') { go(0, 0); }
+    else if (e.key === 'End') { go(slides.length - 1, 'all'); }
+    else if (e.key === 'f' || e.key === 'F') { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+    else if (e.key === 'p' || e.key === 'P') { togglePresenter(); }
+  });
+
+  // ?audit : débordements et texte trop petit, rapport dans le titre de l'onglet
+  if (location.search.indexOf('audit') >= 0) {
+    var problems = [];
+    slides.forEach(function (sl, n) {
+      sl.classList.add('active'); showSteps(sl, 99);
+      var body = sl.querySelector('.body');
+      if (body && body.scrollHeight > body.clientHeight + 2) problems.push('débordement #' + (n + 1));
+      sl.querySelectorAll('.content > *, .grid > *').forEach(function (el) {
+        var r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+        if (r.bottom > b.bottom + 2) problems.push('dépasse #' + (n + 1));
+      });
+      sl.querySelectorAll('*').forEach(function (el) {
+        if (!el.children.length && el.textContent.trim() && el.getClientRects().length && !el.closest('.notes')) {
+          var fs = parseFloat(getComputedStyle(el).fontSize);
+          var svg = el.closest('svg');
+          if (svg) { var k = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width; fs = fs * k / (stage.getBoundingClientRect().width / 1920); }
+          if (fs && fs < 17.5) problems.push('texte ' + fs.toFixed(0) + 'px #' + (n + 1));
+        }
+      });
+      sl.classList.remove('active');
+    });
+    document.title = 'AUDIT [' + problems.filter(function (v, k, a) { return a.indexOf(v) === k; }).join(', ') + ']';
+  }
+
+  var h = parseInt((location.hash || '').slice(1), 10);
+  if (h >= 1) { i = Math.min(slides.length, h) - 1; step = maxStep(i); }
+  paint();
+})();
+</script>
+</body>
+</html>

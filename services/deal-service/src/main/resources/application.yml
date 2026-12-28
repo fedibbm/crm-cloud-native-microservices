@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: deal-service
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:deals;DB_CLOSE_DELAY=-1}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+springdoc:
+  swagger-ui:
+    path: /docs
+crm:
+  customer-service-url: ${CUSTOMER_SERVICE_URL:http://localhost:8081}

@@ -1,0 +1,18 @@
+# Mise à l'échelle automatique : de 1 à 5 pods dès que la CPU moyenne dépasse 60 % de la demande.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: customer-service
+  namespace: crm
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: customer-service}
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60

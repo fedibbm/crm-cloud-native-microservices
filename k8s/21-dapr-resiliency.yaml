@@ -1,0 +1,28 @@
+# Résilience de l'appel synchrone deal-service -> customer-service (invocation de service Dapr) :
+# 2 s par tentative, 2 nouvelles tentatives à 500 ms, disjoncteur ouvert 30 s après 5 échecs de suite.
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: deal-to-customer
+  namespace: crm
+scopes: [deal-service]
+spec:
+  policies:
+    timeouts:
+      appel: 2s
+    retries:
+      reessai:
+        policy: constant
+        duration: 500ms
+        maxRetries: 2
+    circuitBreakers:
+      disjoncteur:
+        maxRequests: 1
+        timeout: 30s
+        trip: consecutiveFailures >= 5
+  targets:
+    apps:
+      customer-service:
+        timeout: appel
+        retry: reessai
+        circuitBreaker: disjoncteur

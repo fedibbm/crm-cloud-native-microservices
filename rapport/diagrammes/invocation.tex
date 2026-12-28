@@ -1,0 +1,32 @@
+\begin{tikzpicture}
+  \tikzset{c/.style={svc, minimum width=30mm, minimum height=9mm}}
+  % Pod deal-service
+  \node[c, accent] (dapp) at (0,0) {application\\{\footnotesize \texttt{CustomerClient}}};
+  \node[c] (dd) at (0,-2.0) {daprd};
+  \node[c] (dpx) at (0,-4.0) {istio-proxy};
+  % Pod customer-service
+  \node[c, accent] (capp) at (13.4,0) {application\\{\footnotesize \texttt{GET /customers/5}}};
+  \node[c] (cd) at (13.4,-2.0) {daprd};
+  \node[c] (cpx) at (13.4,-4.0) {istio-proxy};
+
+  \begin{scope}[on background layer]
+    \node[zone, fit={(dapp)(dpx)($(dapp.north)+(0,0.45)$)}] (pd) {};
+    \node[zone, fit={(capp)(cpx)($(capp.north)+(0,0.45)$)}] (pc) {};
+  \end{scope}
+  \node[zonelabel, anchor=north west] at ($(pd.north west)+(0.1,-0.05)$) {pod \texttt{deal-service}};
+  \node[zonelabel, anchor=north east] at ($(pc.north east)+(-0.1,-0.05)$) {pod \texttt{customer-service}};
+
+  \draw[fl] (dapp) -- node[lbl, right, align=left] {\texttt{localhost:3500}\\\texttt{/v1.0/invoke/customer-service}\\\texttt{/method/customers/5}} (dd);
+  \draw[fl] (dd) -- (dpx);
+  \draw[fl, draw=green!45!black, line width=0.8pt] (dpx) -- node[lbl, above] {mTLS (Istio)} node[lbl, below] {gRPC entre sidecars Dapr} (cpx);
+  \draw[fl] (cpx) -- (cd);
+  \draw[fl] (cd) -- node[lbl, right] {HTTP, port 8080} (capp);
+
+  % politique de résilience appliquée par le sidecar appelant
+  \node[base, align=left, text width=54mm, font=\footnotesize, fill=black!4] (res) at (8.4,-1.7)
+    {\textbf{Resiliency} \texttt{deal-to-customer}\\
+     délai 2~s par tentative\\
+     2 nouvelles tentatives à 500~ms\\
+     disjoncteur : 5 échecs, ouvert 30~s};
+  \draw[lien, dashed] (res.west |- dd.east) -- (dd.east);
+\end{tikzpicture}

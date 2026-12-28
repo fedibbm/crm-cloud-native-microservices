@@ -1,0 +1,4 @@
+id,action,service,debut,premiere_erreur,repare,mttr_s,indisponibilite_s,erreurs
+1,"pod supprimé",customer-service,1798478669.0,1798478669.7643216,1798478710.4329598,41.5,40.7,44
+2,"service arrêté",invoice-service,1798478718.0,1798478718.9837124,1798478765.593263,47.6,46.6,62
+3,"lien deal → customer coupé (Istio)",deal-service,1798478775.4,1798478795.4055884,1798478804.8085244,29.4,9.4,1

@@ -1,0 +1,17 @@
+# Cluster local à un nœud pour le CRM. Le port 80 de la machine arrive sur la passerelle Istio (NodePort 30080).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: crm
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.34.0
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8088
+        protocol: TCP
+      - containerPort: 30030
+        hostPort: 3000
+        protocol: TCP
+      - containerPort: 30020
+        hostPort: 20001
+        protocol: TCP

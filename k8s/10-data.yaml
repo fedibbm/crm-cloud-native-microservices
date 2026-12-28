@@ -1,0 +1,311 @@
+# Base PostgreSQL dédiée à un seul service (principe « une base par microservice »).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: customers-db
+  namespace: crm-data
+spec:
+  serviceName: customers-db
+  replicas: 1
+  selector:
+    matchLabels: {app: customers-db}
+  template:
+    metadata:
+      labels: {app: customers-db, tier: data}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: customers}
+            - {name: POSTGRES_USER, value: crm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, crm]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: customers-db
+  namespace: crm-data
+spec:
+  selector: {app: customers-db}
+  ports: [{port: 5432}]
+---
+# Base PostgreSQL dédiée à un seul service (principe « une base par microservice »).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: deals-db
+  namespace: crm-data
+spec:
+  serviceName: deals-db
+  replicas: 1
+  selector:
+    matchLabels: {app: deals-db}
+  template:
+    metadata:
+      labels: {app: deals-db, tier: data}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: deals}
+            - {name: POSTGRES_USER, value: crm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, crm]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deals-db
+  namespace: crm-data
+spec:
+  selector: {app: deals-db}
+  ports: [{port: 5432}]
+---
+# Base PostgreSQL dédiée à un seul service (principe « une base par microservice »).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: products-db
+  namespace: crm-data
+spec:
+  serviceName: products-db
+  replicas: 1
+  selector:
+    matchLabels: {app: products-db}
+  template:
+    metadata:
+      labels: {app: products-db, tier: data}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: products}
+            - {name: POSTGRES_USER, value: crm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, crm]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: products-db
+  namespace: crm-data
+spec:
+  selector: {app: products-db}
+  ports: [{port: 5432}]
+---
+# Base PostgreSQL dédiée à un seul service (principe « une base par microservice »).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: invoices-db
+  namespace: crm-data
+spec:
+  serviceName: invoices-db
+  replicas: 1
+  selector:
+    matchLabels: {app: invoices-db}
+  template:
+    metadata:
+      labels: {app: invoices-db, tier: data}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: invoices}
+            - {name: POSTGRES_USER, value: crm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, crm]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: invoices-db
+  namespace: crm-data
+spec:
+  selector: {app: invoices-db}
+  ports: [{port: 5432}]
+---
+# Base PostgreSQL dédiée à un seul service (principe « une base par microservice »).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: activities-db
+  namespace: crm-data
+spec:
+  serviceName: activities-db
+  replicas: 1
+  selector:
+    matchLabels: {app: activities-db}
+  template:
+    metadata:
+      labels: {app: activities-db, tier: data}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{containerPort: 5432}]
+          env:
+            - {name: POSTGRES_DB, value: activities}
+            - {name: POSTGRES_USER, value: crm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: crm-db, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, crm]}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: activities-db
+  namespace: crm-data
+spec:
+  selector: {app: activities-db}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: crm-data
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis, tier: data}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports: [{containerPort: 6379}]
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: crm-data
+spec:
+  selector: {app: redis}
+  ports: [{port: 6379}]
+---
+# Kafka en mode KRaft (sans ZooKeeper), un seul broker : suffisant pour la démonstration.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: crm-data
+spec:
+  serviceName: kafka
+  replicas: 1
+  selector:
+    matchLabels: {app: kafka}
+  template:
+    metadata:
+      labels: {app: kafka, tier: data}
+    spec:
+      containers:
+        - name: kafka
+          image: apache/kafka:3.8.1
+          ports: [{containerPort: 9092}, {containerPort: 9093}]
+          env:
+            - {name: KAFKA_NODE_ID, value: "1"}
+            - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
+            - {name: KAFKA_LISTENERS, value: "PLAINTEXT://:9092,CONTROLLER://:9093"}
+            - {name: KAFKA_ADVERTISED_LISTENERS, value: "PLAINTEXT://kafka.crm-data.svc.cluster.local:9092"}
+            - {name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLLER}
+            - {name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"}
+            - {name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093"}
+            - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "true"}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xmx512m -Xms256m"}
+          readinessProbe:
+            tcpSocket: {port: 9092}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 900Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: crm-data
+spec:
+  selector: {app: kafka}
+  ports: [{name: tcp-kafka, port: 9092}]
