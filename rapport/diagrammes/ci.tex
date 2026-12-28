@@ -1,0 +1,21 @@
+\begin{tikzpicture}
+  \tikzset{c/.style={svc, minimum width=27mm, minimum height=12mm, font=\small}}
+  \node[c] (push) at (0,0) {\texttt{git push}\\{\footnotesize branche \texttt{main}}};
+  \node[c, accent] (java) at (3.6,1.0) {Java\\{\footnotesize \texttt{mvn verify}, 10 tests}};
+  \node[c, accent] (py) at (3.6,-1.0) {Python\\{\footnotesize installation, compilation}};
+  \node[c, accent] (man) at (3.6,-3.0) {Manifestes\\{\footnotesize générateur = dépôt}};
+  \node[c] (img) at (7.4,0) {10 images\\{\footnotesize \texttt{docker build}}};
+  \node[c] (trivy) at (11.0,0) {Trivy\\{\footnotesize CRITICAL, HIGH}};
+  \node[c, dashed] (dep) at (11.0,-2.4) {déploiement\\{\footnotesize manuel, \texttt{tools/deploy.sh}}};
+  \draw[fl] (push.east) -- ++(0.4,0) |- (java.west);
+  \draw[fl] (push.east) -- ++(0.4,0) |- (py.west);
+  \draw[fl] (push.east) -- ++(0.4,0) |- (man.west);
+  \draw[fl] (java.east) -- ++(0.4,0) |- (img.west);
+  \draw[fl] (py.east) -- ++(0.4,0) |- (img.west);
+  \draw[fl] (img) -- (trivy);
+  \draw[lien, dashed] (trivy) -- node[lbl, right] {hors de GitHub} (dep);
+  \begin{scope}[on background layer]
+    \node[zone, fit={(java)(py)(man)(img)(trivy)}] (gh) {};
+  \end{scope}
+  \node[zonelabel, anchor=south east] at ($(gh.south east)+(-0.1,0.08)$) {GitHub Actions, \texttt{.github/workflows/ci.yml}};
+\end{tikzpicture}

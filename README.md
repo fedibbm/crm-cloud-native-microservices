@@ -60,6 +60,7 @@ Pour une nouvelle version, changer `VERSIONS` dans `tools/gen_k8s.py`, régéné
 
 | Commande | Rôle |
 | --- | --- |
+| http://localhost:8088/jaeger/ | traces distribuées (Jaeger) |
 | http://localhost:8088/control/ | salle de contrôle « Cassez mon CRM » : carte en direct, pannes provoquées, temps de réparation (compte ADMIN) |
 | `tools/svc.sh status` | pods prêts, image et redémarrages de chaque service |
 | `tools/svc.sh stop\|start\|restart <service>` | arrêter, démarrer, redémarrer sans interruption |
@@ -70,6 +71,8 @@ Pour une nouvelle version, changer `VERSIONS` dans `tools/gen_k8s.py`, régéné
 | `tools/test_rollout.sh` | nouvelle version, retour arrière et retour en avant sous 20 req/s |
 | `tools/test_pannes.py` | pannes provoquées (processus, pod) et temps de réparation |
 | `tools/capacity.sh` | nombre de pods que la machine porte réellement |
+| `tools/test_alertes.py` | quatre pannes provoquées et délai de détection par les alertes Prometheus |
+| `tools/test_strategies.py` | canary, miroir, blue-green et retour arrière sur l'interface (v1 / v2), 200 requêtes par étape |
 
 Les résultats de chaque script sont dans `results/`.
 
@@ -106,3 +109,10 @@ relevé) ; les cinq sont prêts à 103 s et le service revient à 1 pod à 317 s
 - Un seul nœud : l'autoscaling ajoute des pods, pas des machines.
 - Les comptes utilisateurs sont fixés par variables d'environnement ; pas d'inscription.
 - Les messages de validation de FastAPI restent en anglais.
+
+## Intégration continue
+
+`.github/workflows/ci.yml` : à chaque push, `mvn verify` (10 tests JUnit), vérification des services Python,
+contrôle que `k8s/` correspond à `tools/gen_k8s.py`, construction des 10 images et analyse Trivy
+(vulnérabilités hautes et critiques). Le déploiement sur le cluster reste manuel (`tools/deploy.sh`).
+

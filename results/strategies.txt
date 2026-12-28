@@ -1,0 +1,8 @@
+# Stratégies de déploiement de l'interface, 200 requêtes par étape (2026-12-28 20:05)
+Référence : v1 seule               poids 100/0   -> v1 200, v2   0, échecs 0 (règle appliquée en 1.1 s)
+Canary 10 %                        poids  90/10  -> v1 184, v2  16, échecs 0
+Canary 50 %                        poids  50/50  -> v1 102, v2  98, échecs 0
+Miroir : v1 répond, v2 reçoit copie poids 100/0   -> v1 200, v2   0, échecs 0, copies reçues par v2 : 200 (règle appliquée en 1.1 s)
+Blue-green : bascule vers v2       poids   0/100 -> v1   0, v2 200, échecs 0 (règle appliquée en 1.1 s)
+Retour arrière : bascule vers v1   poids 100/0   -> v1 200, v2   0, échecs 0 (règle appliquée en 1.1 s)
+Promotion finale : v2              poids   0/100 -> v1   0, v2 200, échecs 0 (règle appliquée en 1.1 s)

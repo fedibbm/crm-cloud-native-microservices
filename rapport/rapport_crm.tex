@@ -560,8 +560,14 @@ L'HPA (\code{k8s/50-hpa.yaml}) fait varier \code{customer-service} entre 1 et
 évite de supprimer des pods à la première accalmie. Les mesures de CPU
 viennent de metrics-server.
 
-\section{Supervision}
+\section{Monitoring : collecter et visualiser}
 \label{sec:supervision}
+
+Le cours distingue deux notions~\cite{escheikhsup} : le \emph{monitoring}
+collecte et affiche les données (métriques, journaux, traces) ; la
+\emph{supervision} les exploite pour détecter, alerter et agir. Cette
+section décrit la partie monitoring ; la supervision, qui agit, est traitée
+à la section~\ref{sec:supervision-active}.
 
 Prometheus collecte trois familles de métriques :
 \begin{itemize}
@@ -584,6 +590,40 @@ couvrent le débit, le taux d'erreurs, la latence p95 par service, le nombre
 de pods, les événements par sujet, la mémoire des JVM et les connexions aux
 bases. Kiali dessine le graphe du maillage à partir des mêmes métriques
 Istio.
+
+Les métriques ne suffisent pas pour suivre une requête d'un service à
+l'autre ; le cours demande les trois piliers de l'observabilité : métriques,
+journaux et traces~\cite{escheikhcloud}. Les journaux sont ceux des
+conteneurs (\code{kubectl logs}, ou \code{tools/svc.sh logs}), dont le
+journal d'accès de chaque proxy Envoy. Les traces viennent de Jaeger
+(section~\ref{sec:traces}).
+
+\section{Traces distribuées}
+\label{sec:traces}
+
+Chaque proxy Envoy produit un \emph{span} par requête qu'il transmet ; Istio
+les envoie à Jaeger (\code{k8s/platform/addon-jaeger.yaml}), au format
+Zipkin, pour 100~\% des requêtes. Une trace regroupe les spans qui portent
+le même identifiant, transmis d'un saut à l'autre dans les en-têtes
+\code{x-b3-*}. Spring Cloud Gateway recopie ces en-têtes vers le service
+appelé : une requête de l'interface apparaît donc comme une seule trace,
+de l'entrée Istio jusqu'au service métier (figure~\ref{fig:jaeger}).
+L'interface de Jaeger est servie par l'entrée, sous
+\code{localhost:8088/jaeger}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{jaeger-trace.png}
+  \caption{Une recherche de clients dans Jaeger : un seul identifiant de
+           trace de l'entrée Istio à \code{customer-service}, 4~spans,
+           4,96~ms au total.}
+  \label{fig:jaeger}
+\end{figure}
+
+Les traces s'arrêtent aux frontières que le code ne franchit pas en
+recopiant les en-têtes : l'appel de \code{deal-service} par Dapr et les
+événements Kafka ouvrent une nouvelle trace. Les relier demanderait
+d'ajouter Micrometer Tracing aux services Java, ce qui n'est pas fait.
 
 % ======================================================================
 \chapter{Résultats}
@@ -640,6 +680,7 @@ l'application.
 \end{figure}
 
 \section{Test de charge et autoscaling}
+\label{sec:k6}
 
 Le scénario k6~\cite{k6} (\code{loadtest/customers.js}) se connecte une fois,
 puis envoie des recherches \code{GET /api/customers?q=} à travers toute la
@@ -774,7 +815,27 @@ Déployer le CRM ne suffit pas : il faut ensuite l'exploiter, le mettre à
 jour, le réparer et savoir jusqu'où la machine peut le porter. Ce chapitre
 reprend ces tâches une par une, chacune avec un script du dossier
 \code{tools/} et une mesure faite sur le cluster entre le 27 et le
-28~décembre~2026.
+28~décembre~2026. Le tableau~\ref{tab:osi} les range selon les cinq
+activités d'administration du modèle OSI vues en cours~\cite{escheikhosi}.
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Les cinq activités d'administration appliquées au CRM.}
+  \label{tab:osi}
+  \small
+  \begin{tabularx}{\textwidth}{lLl}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{Activité} & \tete{Dans le projet} & \tete{Section} \\
+    Exploitation & démarrer, arrêter, redémarrer ; déployer une version (rolling, canary, blue-green, miroir) & \ref{sec:exploitation}, \ref{sec:versions}, \ref{sec:strategies} \\
+    Maintenance & incident réel des certificats, réparation scriptée & \ref{sec:maintenance} \\
+    Supervision & alertes Prometheus, actions automatiques, délai de détection mesuré & \ref{sec:supervision-active} \\
+    Planification & capacité de la machine, MTTF/MTBF/MTTR, objectifs de service & \ref{sec:fiabilite}, \ref{sec:capacite} \\
+    Sécurité & JWT, mTLS, rôles, chaîne CI avec analyse Trivy, RGPD & \ref{sec:securite}, \ref{sec:ci} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Exploitation courante : démarrer et arrêter un service}
 \label{sec:exploitation}
@@ -868,6 +929,69 @@ avec \code{rollout undo} laisse cependant le cluster différent des fichiers
 de \code{k8s/} : il sert en urgence, et la correction durable passe ensuite
 par le dépôt et \code{kubectl apply}.
 
+\section{Stratégies de déploiement : canary, blue-green, miroir}
+\label{sec:strategies}
+
+La mise à jour progressive n'est qu'une des stratégies vues en
+cours~\cite{escheikhdeploy}. Les trois autres demandent de faire tourner
+deux versions en même temps et de choisir qui reçoit quel trafic : c'est le
+rôle d'Istio. L'interface sert de terrain d'essai, parce qu'elle est
+légère : \code{web-ui} en version~1.0.0 et \code{web-ui-v2} en version~2.0.0
+tournent côte à côte, une \code{DestinationRule} les désigne par
+l'étiquette \code{version}, et la route par défaut de \code{crm-entry}
+répartit le trafic entre elles (figure~\ref{fig:strategies}).
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrammes/strategies}}
+  \caption{Trois stratégies obtenues avec le même VirtualService : seuls
+           les poids et le miroir changent.}
+  \label{fig:strategies}
+\end{figure}
+
+\code{tools/test\_strategies.py} enchaîne les étapes et, à chacune, envoie
+200~requêtes réelles à \code{localhost:8088} en comptant la version qui
+répond (tableau~\ref{tab:strategies}).
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Répartition mesurée sur 200~requêtes par étape (\code{results/strategies.txt}).}
+  \label{tab:strategies}
+  \small
+  \begin{tabularx}{\textwidth}{Lrrrr}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{Étape} & \tete{Poids v1/v2} & \tete{Réponses v1} & \tete{Réponses v2} & \tete{Échecs} \\
+    Référence : v1 seule & 100/0 & 200 & 0 & 0 \\
+    Canary & 90/10 & 184 & 16 & 0 \\
+    Canary élargi & 50/50 & 102 & 98 & 0 \\
+    Miroir (shadowing) & 100/0, copie vers v2 & 200 & 0 (200 copies) & 0 \\
+    Blue-green : bascule & 0/100 & 0 & 200 & 0 \\
+    Retour arrière & 100/0 & 200 & 0 & 0 \\
+    Promotion finale & 0/100 & 0 & 200 & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Aucune des 1\,400~requêtes n'a échoué. Le canary à 10~\% a envoyé 16
+requêtes sur 200 à la v2, soit 8~\% : sur un échantillon de cette taille,
+l'écart à 10~\% reste dans la variation attendue. En miroir, les
+utilisateurs n'ont reçu que la v1 alors que la v2 traitait une copie de
+chacune des 200~requêtes : la nouvelle version voit le trafic réel sans
+qu'aucune de ses réponses n'atteigne un utilisateur. La bascule blue-green
+et le retour arrière ont pris effet en moins de 1,1~s (le script vérifie
+par lots de 20~requêtes), contre 55 à 63~s pour une mise à jour
+progressive de \code{deal-service} (tableau~\ref{tab:rollout}).
+
+Le tableau comparatif du cours se vérifie donc sur le cluster, avec un
+coût que le cours souligne pour le blue-green : les deux versions tournent
+en même temps. Pour l'interface, c'est un pod nginx de plus (16~Mio
+demandés) ; pour un service Spring Boot, ce serait environ 305~Mio par pod
+(section~\ref{sec:capacite}). C'est pourquoi le rolling reste la stratégie
+par défaut des services Java, et le canary ou le blue-green sont réservés
+aux changements risqués.
+
 \section{Maintenance : un incident réel}
 \label{sec:maintenance}
 
@@ -914,6 +1038,119 @@ vérification de l'expiration des certificats au démarrage du poste,
 auraient réduit ce délai à quelques minutes. Sur un vrai cluster, dont les
 nœuds ne se mettent pas en veille, la cause disparaît, mais pas le besoin
 d'alerte.
+
+\section{Supervision : détecter, alerter, agir}
+\label{sec:supervision-active}
+
+Selon le cours, la supervision exploite les données du monitoring pour
+détecter les anomalies, alerter et déclencher des actions
+correctives~\cite{escheikhsup}. Le CRM en possède deux niveaux.
+
+\subsection*{Actions automatiques}
+
+Plusieurs mécanismes corrigent une anomalie sans intervention
+(tableau~\ref{tab:auto}) ; c'est l'\emph{auto-healing} et le
+\emph{scaling} du cours~\cite{escheikhcloud}.
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Anomalies corrigées automatiquement.}
+  \label{tab:auto}
+  \small
+  \begin{tabularx}{\textwidth}{LLl}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{Anomalie} & \tete{Action automatique} & \tete{Mécanisme} \\
+    Processus planté ou bloqué & conteneur relancé & kubelet, sonde de vivacité \\
+    Pod supprimé ou nœud perdu & nouveau pod créé & Deployment, ReplicaSet \\
+    CPU au-dessus de 60~\% & pods ajoutés, puis retirés & HPA \\
+    Pod qui renvoie des 5xx & écarté 30~s, requêtes réessayées & Istio (DestinationRule, VirtualService) \\
+    \code{customer-service} injoignable pour \code{deal-service} & appels refusés sans attendre & Dapr, disjoncteur \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection*{Alertes}
+
+L'incident des certificats (section~\ref{sec:maintenance}) a montré ce qui
+manquait : personne n'est prévenu quand ces mécanismes ne suffisent pas.
+Prometheus évalue désormais, toutes les 15~s, trois règles d'alerte
+(\code{k8s/platform/addon-prometheus.yaml}) :
+\begin{itemize}
+  \item \code{ServiceSansPodPret} : aucun pod d'un service ne répond au
+        scraping depuis 15~s ;
+  \item \code{ErreursServeurElevees} : plus de 5~\% de réponses 5xx vers un
+        service sur la dernière minute, vues par les proxys appelants ;
+  \item \code{LatenceElevee} : latence p95 au-dessus de 1~s.
+\end{itemize}
+La salle de contrôle lit ces alertes et les affiche ; elle date aussi la
+première alerte qui vise le service en panne, ce qui donne le délai de
+détection (MTTD). \code{tools/test\_alertes.py} provoque quatre pannes et
+le mesure (tableau~\ref{tab:mttd}).
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Délai entre la panne et l'alerte (\code{results/alertes.csv}).}
+  \label{tab:mttd}
+  \small
+  \begin{tabularx}{\textwidth}{Lllr}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{Panne} & \tete{Alerte} & \tete{Détection} & \tete{Retour du service} \\
+    Pod de \code{product-service} supprimé & aucune & -- & 18,6~s \\
+    \code{invoice-service} arrêté & \code{ServiceSansPodPret} & 34,2~s & 57,8~s \\
+    Latence de 3~s sur \code{customer-service} & \code{LatenceElevee} & 33,4~s & 31,3~s \\
+    Lien \code{deal} $\rightarrow$ \code{customer} coupé & \code{ErreursServeurElevees} & 86,7~s & 87,8~s \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le délai de détection a un plancher : jusqu'à 15~s avant le prochain
+relevé, 15~s de condition maintenue (\code{for}), jusqu'à 15~s avant
+l'évaluation suivante. Une panne plus courte que cela n'alerte pas : le
+pod supprimé est revenu en 18,6~s sans qu'aucune alerte ne parte. C'est
+voulu, pour ne pas réveiller un exploitant pour ce que Kubernetes répare
+seul. La coupure du lien est la plus lente à détecter (86,7~s) : la règle
+mesure un taux sur une minute, et \code{deal-service} reçoit environ une
+lecture par seconde pour une seule création d'affaire toutes les 15~s ; les
+quelques 503 mettent du temps à dépasser 5~\% du total. Une règle par type
+de requête serait plus rapide.
+
+Dans le test, la réparation est lancée dès l'alerte, si bien que le retour
+du service suit de près la détection ; en exploitation réelle, le temps de
+réparation s'ajoute à ce délai. Pour l'incident des certificats, toutes les
+requêtes recevaient 503 : \code{ErreursServeurElevees} l'aurait signalé en
+une à deux minutes d'après ces mesures, au lieu de 3~h~47. C'est une
+estimation, l'incident n'a pas été rejoué. Une limite demeure : l'alerte
+s'affiche dans Prometheus et dans la salle de contrôle, mais n'envoie ni
+courriel ni message ; Alertmanager serait l'étape suivante.
+
+\subsection*{Deux types de supervision}
+
+Le cours distingue la supervision technique, destinée aux exploitants, et
+la supervision du ressenti utilisateur, destinée aux responsables
+fonctionnels~\cite{escheikhsup}. Les alertes ci-dessus et Grafana relèvent
+de la première : elles regardent des pods et des taux d'erreur. La seconde
+existe aussi dans le projet, sans avoir été appelée ainsi : le sondeur de
+\code{tools/test\_pannes.py}, l'activité simulée de la salle de contrôle et
+les scénarios k6 passent par l'entrée, comme un utilisateur, et mesurent ce
+qu'il subit (réponses en échec, temps de réponse, durée d'indisponibilité).
+C'est une supervision de bout en bout ; elle a par exemple montré qu'un
+pod supprimé coûte 28~s d'indisponibilité au commercial, ce que les
+alertes ne voient pas.
+
+Ces mesures permettent de fixer des objectifs de service, base d'un
+SLA~\cite{escheikhsup} : moins de 1~\% de requêtes en échec et une latence
+p95 sous 500~ms en charge (seuils de k6, respectés aux deux essais de la
+section~\ref{sec:k6}), et une disponibilité de 99,9~\% sur un mois, qui
+impose les deux pods et l'alerte discutés à la section~\ref{sec:fiabilite}.
+
+Dans la classification du cours, le projet relève du monitoring~1.0 :
+seuils fixés à la main et analyse humaine~\cite{escheikhcloud}. Il y ajoute
+des actions automatiques, mais rien n'y prédit une panne ; la détection
+d'anomalies par apprentissage du monitoring~2.0 serait l'étape suivante.
 
 \section{Fiabilité : MTTF, MTBF et MTTR}
 \label{sec:fiabilite}
@@ -1130,6 +1367,77 @@ vers les proxys. Et la suppression d'un pod a coûté plus cher ici
 et le reste du cluster tournaient en même temps, et une seule mesure ne
 suffit pas à conclure.
 
+\section{Intégration continue et DevSecOps}
+\label{sec:ci}
+
+Le dépôt est publié sur GitHub ; chaque \code{git push} déclenche une
+chaîne d'intégration continue écrite dans
+\code{.github/workflows/ci.yml} (figure~\ref{fig:ci}). Elle reprend les
+étapes du cours~\cite{escheikhdevops} : compilation et tests, construction
+des images, puis analyse de sécurité dès la chaîne, au sens du DevSecOps.
+
+\begin{figure}[!htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{diagrammes/ci}}
+  \caption{Chaîne d'intégration continue : tests, cohérence des manifestes,
+           images et analyse de vulnérabilités avec Trivy.}
+  \label{fig:ci}
+\end{figure}
+
+Dix tests JUnit couvrent les règles qui ont un coût si elles cassent : le
+calcul de la TVA au millime et l'échéance à 30~jours, le refus de régler
+deux fois une facture, l'immobilité d'une affaire close, et la régression
+de la version~1.0.0 de \code{deal-service} (section~\ref{sec:liens}) : un
+faux \code{customer-service} renvoie 200, 404 ou 503, et le test vérifie
+qu'une panne n'est plus confondue avec un client inexistant. Un deuxième
+travail régénère les manifestes avec \code{tools/gen\_k8s.py} et échoue si
+le résultat diffère de \code{k8s/} : ce qui est dans le dépôt est bien ce
+qui est déployé.
+
+La chaîne passe en entier : quinze travaux, de 9~s (manifestes) à
+86~s (image et analyse d'\code{auth-service}). Trivy ne signale que les
+vulnérabilités hautes ou critiques pour lesquelles une version corrigée
+existe ; il en trouve dans toutes les images (tableau~\ref{tab:trivy}).
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Vulnérabilités hautes et critiques corrigeables, premier passage
+           de Trivy (28~décembre~2026).}
+  \label{tab:trivy}
+  \small
+  \begin{tabularx}{\textwidth}{lLl}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{Image} & \tete{Origine principale} & \tete{Hautes / critiques} \\
+    6 services Java & dépendances du JAR Spring Boot 3.4.5 (Tomcat embarqué, \code{spring-webmvc}) ; système Ubuntu & 45 / 11 pour \code{customer-service} \\
+    \code{activity-service}, \code{notification-service} & paquets Python & 3 / 0 \\
+    \code{control-service} 1.0.0 & PyJWT 2.10.1 (contournement d'authentification) & 8 / 1 \\
+    \code{web-ui} & OpenSSL et brotli d'Alpine 3.21, image \code{nginx:\allowbreak 1.27-alpine} & 77 / 3 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La boucle DevSecOps a été faite une fois jusqu'au bout. PyJWT est la
+bibliothèque qui vérifie les jetons de la salle de contrôle ; elle est
+passée en 2.14.0, \code{control-service} a été republié en version~1.0.1
+puis redéployé, et le passage suivant de la chaîne ne trouve plus que 3~vulnérabilités hautes et aucune critique dans cette image, contre 8 et 1. Les autres
+corrections sont connues : monter Spring Boot à la dernière version
+corrective pour les services Java, et une image nginx plus récente pour
+l'interface. L'analyse est réglée pour signaler sans bloquer
+(\code{exit-code: 0}) ; une fois ces mises à jour faites, la faire échouer
+sur toute vulnérabilité critique empêcherait d'en réintroduire.
+
+Le déploiement, lui, reste lancé à la main : le cluster kind tourne sur mon
+poste, que GitHub ne peut pas joindre. Dans les termes du cours, la chaîne
+est donc une CI sans CD, et le passage à GitOps se ferait en mode
+\emph{pull} : un agent comme ArgoCD, installé dans le cluster, lirait
+\code{k8s/} sur GitHub et appliquerait lui-même chaque changement, sans
+accès entrant au cluster~\cite{escheikhdevops}. ArgoCD ajoute plusieurs
+composants au cluster (serveur, contrôleur d'applications, serveur de
+dépôt, cache Redis) ; je ne l'ai pas installé, faute de marge sur la
+mémoire du poste (section~\ref{sec:capacite}).
+
 % ======================================================================
 \chapter{Discussion}
 \label{ch:discussion}
@@ -1164,6 +1472,33 @@ Le mTLS, les délais et
 les nouvelles tentatives sont déclarés en YAML et s'appliquent aux services
 Java comme Python. Il ajoute lui aussi un conteneur par pod, ainsi qu'un plan
 de contrôle (\code{istiod}).
+
+\subsection*{Dapr et Istio, complémentaires}
+
+Le cours présente Dapr comme un runtime applicatif et Istio comme un
+service mesh, utilisables ensemble~\cite{escheikhdapr}. Le projet les
+emploie exactement ainsi (tableau~\ref{tab:daprIstio}) ; le seul
+recouvrement, le chiffrement entre sidecars, a été tranché en faveur
+d'Istio.
+
+\begin{table}[!htbp]
+  \centering
+  \styletableau
+  \caption{Ce que chaque outil fait dans le CRM.}
+  \label{tab:daprIstio}
+  \small
+  \begin{tabularx}{\textwidth}{lLL}
+    \toprule
+    \rowcolor{headerblue}
+    \tete{} & \tete{Dapr (runtime applicatif)} & \tete{Istio (service mesh)} \\
+    Rôle & abstraire Kafka et l'appel entre services & sécuriser et router le trafic \\
+    Utilisé pour & pub/sub sur trois sujets, invocation \code{deal} $\rightarrow$ \code{customer} & mTLS STRICT, entrée, nouvelles tentatives, éjection, canary, miroir, traces \\
+    Résilience & délai, nouvelles tentatives, disjoncteur sur l'appel synchrone & nouvelles tentatives et éjection sur les appels HTTP \\
+    Chiffrement & désactivé (\code{--enable-mtls=false}) & mTLS entre tous les pods \\
+    Coût mesuré & un conteneur, 128~Mio au plus & un proxy par pod, plus \code{istiod} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \subsection*{Une base par service}
 
@@ -1206,6 +1541,27 @@ passerelle est ouvert à toutes les origines pour simplifier le
 développement ; en production, il serait restreint au domaine de
 l'interface.
 
+\subsection*{Données personnelles et RGPD}
+
+Un CRM traite des données personnelles : nom, e-mail et téléphone des
+contacts. Le cours rappelle que la supervision doit, elle aussi, protéger
+ces données, par exemple dans les journaux~\cite{escheikhsup}. L'inventaire
+fait sur le cluster donne trois endroits où elles sortent des bases :
+\begin{itemize}
+  \item \code{EventPublisher} journalise le contenu de chaque événement ;
+        pour \code{customer-created}, cela écrit le nom complet et
+        l'entreprise du client dans le journal de \code{customer-service} ;
+  \item le journal d'accès d'Envoy enregistre l'URL de chaque requête, y
+        compris le texte recherché (\code{?q=}), qui peut être un nom ;
+  \item les notifications, dans Redis, contiennent le nom du client ; la
+        liste est plafonnée à 200~éléments, ce qui limite la conservation.
+\end{itemize}
+Les données circulent chiffrées entre pods (mTLS) et seuls les comptes
+authentifiés y accèdent ; les bases ne sont pas chiffrées sur disque. Pour
+la conformité, deux corrections suffiraient : ne journaliser que les
+identifiants des événements, et retirer la chaîne de requête du format du
+journal d'accès d'Envoy. Elles ne sont pas encore faites.
+
 \section{Limites}
 
 Le projet tourne sur un poste de travail ; plusieurs choix s'expliquent par
@@ -1228,7 +1584,9 @@ cette contrainte (tableau~\ref{tab:limites}).
     Comptes en variables d'environnement & ajouter un utilisateur demande un redéploiement & fournisseur d'identité OIDC (Keycloak) \\
     Messages FastAPI en anglais & interface en partie non traduite & gestionnaire d'erreurs propre aux services Python \\
     HPA sur un seul service & les autres restent à 1~pod & même règle sur \code{deal-service} et \code{api-gateway} \\
-    Images construites à la main & versions suivies dans \code{gen\_k8s.py}, mais construction et tests manuels & pipeline CI qui construit, teste et publie \\
+    Déploiement manuel & la CI construit, teste et analyse, mais n'applique rien au cluster & GitOps en mode pull (ArgoCD) sur un cluster joignable \\
+    Vulnérabilités connues dans les images & 11 critiques dans chaque image Java, 3 dans l'interface & Spring Boot et image nginx à jour, puis Trivy bloquant \\
+    Alertes sans canal de notification & une alerte n'est vue que dans Prometheus ou la salle de contrôle & Alertmanager vers courriel ou messagerie \\
     Poste de travail mis en veille & certificats du maillage expirés au réveil (section~\ref{sec:maintenance}) & alerte sur les 5xx, \code{tools/svc.sh certs} au démarrage \\
     Un pod par service & chaque panne de pod est visible des utilisateurs (section~\ref{sec:fiabilite}) & deux pods au minimum pour les services appelés \\
     \bottomrule
@@ -1266,7 +1624,12 @@ et de 4 à 5~s pour un service FastAPI, et montrent qu'un second pod rend la
 perte d'un pod invisible. Un incident réel, l'expiration des certificats du
 maillage après une veille, a été réparé en 3~min~42~s mais détecté avec près
 de 4~heures de retard. La salle de contrôle rend tout cela visible : on y
-casse le CRM soi-même, et on le regarde se réparer. Les suites naturelles sont donc une alerte sur les
+casse le CRM soi-même, et on le regarde se réparer. Enfin, les notions du
+cours ont été appliquées une à une : supervision distincte du monitoring,
+alertes avec un délai de détection mesuré (33 à 87~s), quatre stratégies de
+déploiement dont un canary et un miroir pilotés par Istio, traces Jaeger,
+et une chaîne d'intégration continue qui teste et analyse chaque image. Les
+suites naturelles sont donc une alerte sur les
 erreurs, deux pods par service appelé, la vérification des rôles, la
 réplication de Kafka et des bases, et le passage sur un cluster multi-nœuds.
 
@@ -1374,6 +1737,33 @@ Documentation Kubernetes.
 \bibitem{daprres}
 Dapr Authors. Resiliency overview. Documentation Dapr.
 \url{https://docs.dapr.io/operations/resiliency/resiliency-overview/}
+
+\bibitem{escheikhsup}
+Escheikh M. (2026). \emph{Supervision vs Monitoring} ; \emph{Types de
+supervision} ; \emph{Supervision des systèmes et réseaux}. Cours
+d'administration des réseaux et des services, ENIT.
+
+\bibitem{escheikhcloud}
+Escheikh M. (2026). \emph{Supervision et monitoring des applications cloud
+natives} ; \emph{Monitoring 1.0 vs 2.0}. Cours d'administration des réseaux
+et des services, ENIT.
+
+\bibitem{escheikhosi}
+Escheikh M. (2026). \emph{Administration des réseaux : activités selon le
+modèle OSI} ; \emph{Administration et supervision de la conteneurisation
+avec Docker et Kubernetes}. Cours, ENIT.
+
+\bibitem{escheikhdeploy}
+Escheikh M. (2026). \emph{Types de déploiements modernes : Canary,
+Blue-Green, Rolling} ; \emph{Déploiements progressifs}. Cours, ENIT.
+
+\bibitem{escheikhdevops}
+Escheikh M. (2026). \emph{Microservices et DevOps} ; \emph{DevOps, DataOps,
+GitOps, DevSecOps et MLOps} ; \emph{GitOps et ses outils}. Cours, ENIT.
+
+\bibitem{escheikhdapr}
+Escheikh M. (2026). \emph{Dapr vs Istio} ; \emph{Intégration de Dapr avec
+AWS SQS}. Cours, ENIT.
 
 \bibitem{k6}
 Grafana Labs. Grafana k6 documentation.

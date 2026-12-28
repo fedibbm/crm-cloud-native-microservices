@@ -228,18 +228,17 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
     <!-- 3. Attendus en séance -->
     <section class="slide" data-sec="0">%%HEAD%%
       <div class="body">
-        <h1 class="t">Les attendus précisés en séance portent sur l'administration du CRM</h1>
+        <h1 class="t">Chaque notion du cours d'administration a sa mesure sur le cluster</h1>
         <div class="content">
           <table class="tb">
-            <tr><th>Attendu</th><th>Ce qui a été fait et mesuré</th><th class="n">Diapo</th></tr>
-            <tr><td>Communication avec Dapr</td><td>événements sur Kafka, appel entre services par invocation Dapr</td><td class="n">7–8, 17</td></tr>
-            <tr><td>Problèmes des liens</td><td>panne de chaque lien provoquée, défaut trouvé et corrigé</td><td class="n">12, 17</td></tr>
-            <tr><td>Démarrer, arrêter, nouvelles versions</td><td><code>tools/svc.sh</code>, mise à jour sous trafic sans échec</td><td class="n">18</td></tr>
-            <tr><td>Maintenance</td><td>incident réel : certificats expirés, réparé et daté</td><td class="n">19</td></tr>
-            <tr><td>MTTF, MTBF, MTTR</td><td>pannes provoquées, MTTR mesuré par cas</td><td class="n">20</td></tr>
-            <tr><td>Réplicas et capacité de la machine</td><td>HPA, puis montée à 11 pods jusqu'à la limite réelle</td><td class="n">14, 21</td></tr>
-            <tr><td>Sécurité, supervision</td><td>JWT, mTLS STRICT ; Prometheus, Grafana, Kiali</td><td class="n">11, 13, 16</td></tr>
-            <tr><td>Quelque chose d'original</td><td>salle de contrôle : on casse le CRM en direct</td><td class="n">22–23</td></tr>
+            <tr><th>Attendu (cours et séance)</th><th>Ce qui a été fait et mesuré</th><th class="n">Diapo</th></tr>
+            <tr><td>Communication avec Dapr</td><td>pub/sub sur Kafka, invocation Dapr avec disjoncteur</td><td class="n">7–8, 18</td></tr>
+            <tr><td>Exploitation, nouvelles versions</td><td>rolling, canary, blue-green, miroir : 0 échec</td><td class="n">19–20</td></tr>
+            <tr><td>Maintenance</td><td>incident réel : certificats expirés, réparé et daté</td><td class="n">21</td></tr>
+            <tr><td>Monitoring et supervision</td><td>métriques, traces Jaeger ; alertes et actions automatiques</td><td class="n">16–17, 22</td></tr>
+            <tr><td>MTTF, MTBF, MTTR ; capacité</td><td>pannes provoquées ; limite réelle à 10 pods</td><td class="n">23–24</td></tr>
+            <tr><td>DevOps, DevSecOps</td><td>CI GitHub Actions, 10 tests, analyse Trivy</td><td class="n">25</td></tr>
+            <tr><td>Quelque chose d'original</td><td>salle de contrôle : on casse le CRM en direct</td><td class="n">26–27</td></tr>
           </table>
         </div>
       </div>
@@ -700,7 +699,7 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
     <!-- 15. Supervision -->
     <section class="slide" data-sec="3">%%HEAD%%
       <div class="body">
-        <h1 class="t">Grafana et Kiali montrent la même charge, vue par les métriques et par le trafic</h1>
+        <h1 class="t">Monitoring : Grafana et Kiali montrent la même charge, par les métriques et par le trafic</h1>
         <div class="content"><div class="grid g64" style="align-items:start">
           <div><div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:3000 · CRM – vue d'ensemble</span></div><img src="%%IMG:grafana-crop.png%%" alt="Tableau de bord Grafana"></div>
           <p class="cap">Essai 2 : débit par service, p95, pods prêts, événements Kafka.</p></div>
@@ -710,6 +709,21 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
         </div></div>
       </div>
       <div class="notes">0:50, fin à 15:30. Grafana : métriques Istio, Micrometer et une métrique métier, le nombre d'événements reçus par notification-service. Kiali : le graphe des appels réels pendant le test, avec le taux de succès sur chaque flèche. Les deux sont en NodePort, accessibles depuis la machine.</div>
+    %%FOOT%%</section>
+
+    <!-- Traces -->
+    <section class="slide" data-sec="3">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Traces Jaeger : une recherche suivie de l'entrée Istio jusqu'au service, en 4,96 ms</h1>
+        <div class="content"><div class="stack">
+          <div class="browser"><div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="url">localhost:8088/jaeger</span></div><img src="%%IMG:jaeger-trace.png%%" alt="Trace Jaeger"></div>
+          <div class="grid g55" style="height:auto;align-items:start">
+            <p class="txt">Envoy produit un span par saut, Istio les envoie à Jaeger ; la passerelle recopie les en-têtes <code>x-b3-*</code>.</p>
+            <p class="txt">Limite : l'appel par Dapr et les événements Kafka ouvrent une nouvelle trace.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">0:50, fin à 16:20. Le cours demande les trois piliers de l'observabilité : métriques, journaux, traces. Les traces : chaque proxy Envoy produit un span, Istio les envoie à Jaeger. Ici une recherche : entrée, passerelle, customer-service, un seul identifiant, 5 ms. Limite honnête : là où le code ne recopie pas les en-têtes, la trace se coupe.</div>
     %%FOOT%%</section>
 
     <!-- Lien synchrone en panne -->
@@ -745,7 +759,7 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 16:40. Point « problèmes du lien synchrone ». J'ai arrêté customer-service et tenté de créer une affaire. En 1.0.0, le code prenait toute réponse non 200 pour un client inexistant : le message était faux. En 1.1.0, l'appel passe par l'invocation Dapr ; 404 veut dire client inexistant, le reste donne 503 avec un message utile. Le premier appel fait trois tentatives, puis le disjoncteur s'ouvre et les suivants sont refusés en moins d'un dixième de seconde. Le lien asynchrone, lui, ne bloque jamais le commercial : la facture arrive en retard (diapo 12).</div>
+      <div class="notes">1:10, fin à 17:30. Point « problèmes du lien synchrone ». J'ai arrêté customer-service et tenté de créer une affaire. En 1.0.0, le code prenait toute réponse non 200 pour un client inexistant : le message était faux. En 1.1.0, l'appel passe par l'invocation Dapr ; 404 veut dire client inexistant, le reste donne 503 avec un message utile. Le premier appel fait trois tentatives, puis le disjoncteur s'ouvre et les suivants sont refusés en moins d'un dixième de seconde. Le lien asynchrone, lui, ne bloque jamais le commercial : la facture arrive en retard (diapo 12).</div>
     %%FOOT%%</section>
 
     <!-- Exploitation et nouvelles versions -->
@@ -776,7 +790,27 @@ kubectl rollout history deploy/deal-service</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 17:50. Exploitation : svc.sh regroupe arrêt, démarrage, redémarrage, journaux et contrôle des certificats ; chaque commande attend la fin et affiche sa durée. Nouvelle version : la 1.1.0 de deal-service, celle de la diapo précédente. Pendant que k6 envoie 20 requêtes par seconde, passage en 1.1.0, retour arrière, puis retour en 1.1.0. Aucune requête en échec. Le rollout undo sert en urgence ; ensuite on corrige dans le dépôt et on refait apply.</div>
+      <div class="notes">1:10, fin à 18:40. Exploitation : svc.sh regroupe arrêt, démarrage, redémarrage, journaux et contrôle des certificats ; chaque commande attend la fin et affiche sa durée. Nouvelle version : la 1.1.0 de deal-service, celle de la diapo précédente. Pendant que k6 envoie 20 requêtes par seconde, passage en 1.1.0, retour arrière, puis retour en 1.1.0. Aucune requête en échec. Le rollout undo sert en urgence ; ensuite on corrige dans le dépôt et on refait apply.</div>
+    %%FOOT%%</section>
+
+    <!-- Stratégies -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Canary, blue-green, miroir avec Istio : 1 400 requêtes, aucun échec</h1>
+        <div class="content"><div class="grid g64">
+          <img src="%%IMG:strategies.svg%%" alt="Canary, blue-green et miroir" style="width:100%">
+          <table class="tb">
+            <tr><th>Étape</th><th class="n">v1</th><th class="n">v2</th></tr>
+            <tr><td>Canary 90/10</td><td class="n">184</td><td class="n">16</td></tr>
+            <tr><td>Canary 50/50</td><td class="n">102</td><td class="n">98</td></tr>
+            <tr><td>Miroir</td><td class="n">200</td><td class="n">200 copies</td></tr>
+            <tr><td>Blue-green</td><td class="n">0</td><td class="n">200</td></tr>
+            <tr><td>Retour arrière</td><td class="n">200</td><td class="n">0</td></tr>
+          </table>
+        </div></div>
+        <p class="small" style="margin-top:12px">200 requêtes par étape vers <code>localhost:8088</code> ; bascule appliquée en moins de 1,1 s, contre 55 à 63 s pour un rolling Java.</p>
+      </div>
+      <div class="notes">1:00, fin à 19:40. Les stratégies du cours, toutes réalisées. L'interface tourne en deux versions, Istio choisit qui reçoit quoi. Canary : 16 requêtes sur 200 vers la v2. Miroir : l'utilisateur ne voit que la v1, mais la v2 reçoit une copie de chaque requête. Blue-green : bascule et retour en une seconde. Le coût du blue-green, c'est de faire tourner les deux versions : léger pour nginx, environ 305 Mio par pod Java.</div>
     %%FOOT%%</section>
 
     <!-- Incident des certificats -->
@@ -800,7 +834,31 @@ kubectl rollout history deploy/deal-service</div>
           </svg>
         </div>
       </div>
-      <div class="notes">1:10, fin à 19:00. Maintenance, cas réel. Le 27, tout répondait 503 : le proxy d'entrée refusait les certificats des pods, expirés la veille. La machine était en veille au moment où ils devaient être renouvelés. Réparation : recréer les pods un par un pour obtenir des certificats neufs, 3 min 42 s. Le vrai problème est la détection : près de 4 heures sans que personne ne le voie. Grafana montrait les erreurs, mais personne ne regardait : il faut une alerte. svc.sh certs vérifie maintenant l'expiration.</div>
+      <div class="notes">1:10, fin à 20:50. Maintenance, cas réel. Le 27, tout répondait 503 : le proxy d'entrée refusait les certificats des pods, expirés la veille. La machine était en veille au moment où ils devaient être renouvelés. Réparation : recréer les pods un par un pour obtenir des certificats neufs, 3 min 42 s. Le vrai problème est la détection : près de 4 heures sans que personne ne le voie. Grafana montrait les erreurs, mais personne ne regardait : il faut une alerte. svc.sh certs vérifie maintenant l'expiration.</div>
+    %%FOOT%%</section>
+
+    <!-- Supervision active -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">Supervision : trois alertes Prometheus détectent une panne en 33 à 87 s</h1>
+        <div class="content"><div class="grid g64">
+          <table class="tb">
+            <tr><th>Panne provoquée</th><th>Alerte</th><th class="n">Détection</th></tr>
+            <tr><td><code>invoice-service</code> arrêté</td><td><code>ServiceSansPodPret</code></td><td class="n">34,2 s</td></tr>
+            <tr><td>Latence de 3 s</td><td><code>LatenceElevee</code></td><td class="n">33,4 s</td></tr>
+            <tr><td>Lien deal → customer coupé</td><td><code>ErreursServeurElevees</code></td><td class="n">86,7 s</td></tr>
+            <tr><td>Pod supprimé (retour en 18,6 s)</td><td>aucune</td><td class="n">–</td></tr>
+          </table>
+          <div class="stack">
+            <p class="txt"><b>Monitoring</b> : collecter, afficher.<br><b>Supervision</b> : détecter, alerter, agir.</p>
+            <ul class="plain">
+              <li>Actions automatiques : kubelet, Deployment, HPA, éjection Istio, disjoncteur Dapr.</li>
+              <li>Incident des certificats : 3 h 47 sans alerte ; une à deux minutes avec.</li>
+            </ul>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:10, fin à 22:00. Distinction du cours : le monitoring collecte, la supervision agit. Le CRM corrige déjà seul les pannes simples : kubelet, Deployment, HPA, Istio, Dapr. Ce qui manquait, c'était d'alerter : trois règles Prometheus, et la salle de contrôle mesure le délai de détection. Plancher d'environ 30 s : relevé, condition maintenue, évaluation. Une panne de 19 s passe en dessous, c'est voulu. L'incident des certificats aurait été vu en une à deux minutes au lieu de 3 h 47 ; c'est une estimation. Limite : pas encore de courriel, Alertmanager serait l'étape suivante.</div>
     %%FOOT%%</section>
 
     <!-- MTTR -->
@@ -818,7 +876,7 @@ kubectl rollout history deploy/deal-service</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:20, fin à 20:20. Je provoque deux pannes : le processus qui plante, ou le pod supprimé, et un sondeur mesure le temps jusqu'à la première réponse 200. Le démarrage domine : 17 à 27 s pour Spring Boot, 3 s pour FastAPI. Plantages rapprochés : le kubelet espace les relances, jusqu'à 31 s d'attente. Clic : avec deux pods, la suppression d'un pod ne fait échouer aucune requête. Clic : le MTBF demande des mois d'observation ; je ne l'invente pas, je m'en sers pour planifier.</div>
+      <div class="notes">1:20, fin à 23:20. Je provoque deux pannes : le processus qui plante, ou le pod supprimé, et un sondeur mesure le temps jusqu'à la première réponse 200. Le démarrage domine : 17 à 27 s pour Spring Boot, 3 s pour FastAPI. Plantages rapprochés : le kubelet espace les relances, jusqu'à 31 s d'attente. Clic : avec deux pods, la suppression d'un pod ne fait échouer aucune requête. Clic : le MTBF demande des mois d'observation ; je ne l'invente pas, je m'en sers pour planifier.</div>
     %%FOOT%%</section>
 
     <!-- Capacité -->
@@ -848,7 +906,25 @@ too many clients already</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 21:30. tools/capacity.sh ajoute un pod à la fois et s'arrête si la mémoire libre passe sous 700 Mo. Kubernetes raisonne sur les requêtes : il accepterait 24 pods. La mémoire réelle du poste en laisserait environ 16. Clic : mais le 11e pod plante, la base customers refuse la 101e connexion. Chaque pod Spring Boot ouvre 10 connexions. Le maximum de l'HPA, 5, reste en dessous. Pour aller plus loin : pool plus petit, max_connections plus haut, ou PgBouncer.</div>
+      <div class="notes">1:10, fin à 24:30. tools/capacity.sh ajoute un pod à la fois et s'arrête si la mémoire libre passe sous 700 Mo. Kubernetes raisonne sur les requêtes : il accepterait 24 pods. La mémoire réelle du poste en laisserait environ 16. Clic : mais le 11e pod plante, la base customers refuse la 101e connexion. Chaque pod Spring Boot ouvre 10 connexions. Le maximum de l'HPA, 5, reste en dessous. Pour aller plus loin : pool plus petit, max_connections plus haut, ou PgBouncer.</div>
+    %%FOOT%%</section>
+
+    <!-- CI DevSecOps -->
+    <section class="slide" data-sec="4">%%HEAD%%
+      <div class="body">
+        <h1 class="t">DevSecOps : chaque push est testé et analysé ; une faille critique corrigée en 1.0.1</h1>
+        <div class="content"><div class="grid g64">
+          <img src="%%IMG:ci.svg%%" alt="Chaîne d'intégration continue" style="width:100%">
+          <div class="stack">
+            <div class="figs">
+              <div><b>10 tests</b><span>TVA, échéance, affaire close, régression 404 / 503</span></div>
+              <div class="e"><b>8 / 1 → 3 / 0</b><span>failles hautes / critiques de control-service, PyJWT 2.10.1 → 2.14.0</span></div>
+            </div>
+            <p class="small">Restent signalées : dépendances Spring Boot 3.4.5 (11 critiques par image Java), Alpine de nginx (3). Déploiement manuel : CI sans CD, GitOps pull avec ArgoCD comme suite.</p>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes">1:10, fin à 25:40. DevOps et DevSecOps du cours. Le dépôt est sur GitHub ; chaque push compile, lance 10 tests, vérifie que les manifestes correspondent au générateur, construit les 10 images et les analyse avec Trivy. Trivy a trouvé une faille critique dans PyJWT, la bibliothèque qui vérifie les jetons de la salle de contrôle : corrigée, republiée en 1.0.1, réanalysée. Les autres sont connues et je dis comment les corriger. Le déploiement reste manuel parce que GitHub ne peut pas joindre mon poste : ce serait du GitOps pull avec ArgoCD.</div>
     %%FOOT%%</section>
 
     <!-- Salle de contrôle -->
@@ -868,7 +944,7 @@ too many clients already</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:00, fin à 22:30. Neuvième microservice, control-service. Il joue l'activité d'un commercial, 6 requêtes par seconde, et chaque requête se déplace sur la carte. Les boutons provoquent de vraies pannes sur le cluster. Le CRM réagit, puis se répare, et le temps est mesuré. Pendant la démonstration, je vous propose de cliquer vous-même.</div>
+      <div class="notes">1:00, fin à 26:40. Neuvième microservice, control-service. Il joue l'activité d'un commercial, 6 requêtes par seconde, et chaque requête se déplace sur la carte. Les boutons provoquent de vraies pannes sur le cluster. Le CRM réagit, puis se répare, et le temps est mesuré. Pendant la démonstration, je vous propose de cliquer vous-même.</div>
     %%FOOT%%</section>
 
     <!-- 16. Démonstration -->
@@ -896,13 +972,13 @@ localhost:3000    Grafana
 localhost:20001   Kiali</div></div>
         </div></div>
       </div>
-      <div class="notes">3:30, fin à 26:00. Démo en direct. Étape 4 : proposer au professeur de cliquer lui-même dans la salle de contrôle. Lancer k6 dès la fin de l'étape 4 et le regarder dans la salle de contrôle (les points de pods passent de 1 à 5) : les pods mettent environ 1 min 45 à être prêts, montrer Grafana pendant ce temps. Si le cluster ne répond pas, passer la vidéo de démonstration.</div>
+      <div class="notes">3:30, fin à 30:10. Démo en direct. Étape 4 : proposer au professeur de cliquer lui-même dans la salle de contrôle. Lancer k6 dès la fin de l'étape 4 et le regarder dans la salle de contrôle (les points de pods passent de 1 à 5) : les pods mettent environ 1 min 45 à être prêts, montrer Grafana pendant ce temps. Si le cluster ne répond pas, passer la vidéo de démonstration.</div>
     %%FOOT%%</section>
 
     <!-- 17. Limites -->
     <section class="slide" data-sec="5">%%HEAD%%
       <div class="body">
-        <h1 class="t">Pour la production, il manque plusieurs nœuds, deux pods par service et des alertes</h1>
+        <h1 class="t">Pour la production, il manque plusieurs nœuds, deux pods par service et un canal d'alerte</h1>
         <div class="content">
           <table class="tb">
             <tr><th>Limite</th><th>Conséquence</th><th>Piste</th></tr>
@@ -911,11 +987,11 @@ localhost:20001   Kiali</div></div>
             <tr><td>Rôles non vérifiés</td><td>un commercial a tous les droits</td><td>règles par route dans <code>api-gateway</code></td></tr>
             <tr><td>Comptes en variables d'environnement</td><td>un nouvel utilisateur demande un redéploiement</td><td>fournisseur OIDC (Keycloak)</td></tr>
             <tr><td>Un pod par service</td><td>chaque panne de pod se voit, 18 à 28 s</td><td>2 pods au minimum pour les services appelés</td></tr>
-            <tr><td>Aucune alerte</td><td>incident vu 3 h 47 après le début</td><td>alerte Prometheus sur les 5xx de l'entrée</td></tr>
+            <tr><td>Alertes sans canal de notification</td><td>vues seulement dans Prometheus et la salle de contrôle</td><td>Alertmanager vers courriel ou messagerie</td></tr>
           </table>
         </div>
       </div>
-      <div class="notes">1:00, fin à 27:00. Dire les limites avant qu'on me les pose. La plus visible : un seul nœud, donc l'autoscaling s'arrête à la capacité de ma machine. Les deux mesures qui amélioreraient le plus la disponibilité sont les deux dernières lignes, tirées des tests de la partie Administration.</div>
+      <div class="notes">1:00, fin à 31:10. Dire les limites avant qu'on me les pose. La plus visible : un seul nœud, donc l'autoscaling s'arrête à la capacité de ma machine. Les deux mesures qui amélioreraient le plus la disponibilité sont les deux dernières lignes, tirées des tests de la partie Administration.</div>
     %%FOOT%%</section>
 
     <!-- 18. Bilan -->
@@ -933,7 +1009,7 @@ localhost:20001   Kiali</div></div>
           </table>
         </div>
       </div>
-      <div class="notes">1:00, fin à 28:00. Conclure sur les compromis plutôt que sur un résumé. Chaque ligne a un chiffre mesuré ou une conséquence vue pendant les tests. Puis ouvrir aux questions.</div>
+      <div class="notes">1:00, fin à 32:10. Conclure sur les compromis plutôt que sur un résumé. Chaque ligne a un chiffre mesuré ou une conséquence vue pendant les tests. Puis ouvrir aux questions.</div>
     %%FOOT%%</section>
 
   </div>

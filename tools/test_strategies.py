@@ -24,14 +24,15 @@ def k(*a, inp=None):
 
 
 def route(v1, v2, mirror=False):
-    """Réécrit la route par défaut (index 2) de crm-entry : poids v1/v2 et miroir éventuel vers v2."""
+    """Réécrit la route par défaut (sans condition) de crm-entry : poids v1/v2 et miroir éventuel vers v2."""
     vs = json.loads(k("get", "virtualservice", "crm-entry", "-o", "json"))
     r = {"route": [{"destination": {"host": "web-ui", "subset": "v1", "port": {"number": 8080}}, "weight": v1},
                    {"destination": {"host": "web-ui", "subset": "v2", "port": {"number": 8080}}, "weight": v2}]}
     if mirror:
         r["mirror"] = {"host": "web-ui", "subset": "v2", "port": {"number": 8080}}
         r["mirrorPercentage"] = {"value": 100.0}
-    vs["spec"]["http"][2] = r
+    i = next(n for n, h in enumerate(vs["spec"]["http"]) if not h.get("match"))   # la route par défaut (sans condition)
+    vs["spec"]["http"][i] = r
     for f in ("resourceVersion", "managedFields", "generation", "creationTimestamp", "uid"):
         vs["metadata"].pop(f, None)
     k("replace", "-f", "-", inp=json.dumps(vs))
