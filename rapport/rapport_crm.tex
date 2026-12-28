@@ -205,7 +205,7 @@ chaque exigence à sa réalisation.
     Docker, Kubernetes, pods & 10 images, cluster kind, Deployments, StatefulSets, sondes \\
     Service mesh & Istio 1.24 : mTLS STRICT, routage, nouvelles tentatives \\
     Autoscaling & HPA sur \code{customer-service}, mesuré sous charge avec k6 \\
-    Supervision & Prometheus, tableau de bord Grafana dédié, Kiali \\
+    Monitoring et supervision & Prometheus, Grafana, Kiali, traces Jaeger ; alertes Prometheus et actions automatiques \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -243,7 +243,9 @@ clients avec recherche, les affaires sur six étapes (Nouvelle, Qualifiée,
 Proposition, Négociation, Gagnée, Perdue), le catalogue produits, les factures
 avec TVA à 19~\%, les activités (appels, rendez-vous, e-mails, tâches) et un
 fil de notifications. Une interface web en français donne accès à l'ensemble
-(figure~\ref{fig:ui}).
+(figure~\ref{fig:ui}). Les montants sont en dinars avec trois décimales,
+pour les millimes : \og 9\,600,000~TND \fg{} se lit neuf mille six cents
+dinars.
 
 \begin{figure}[!htbp]
   \centering
@@ -294,8 +296,9 @@ son sidecar Dapr, qui les écrit dans Kafka.
 Trois choix structurent l'ensemble. Les bases et Kafka vivent dans un espace
 de noms séparé (\code{crm-data}), hors maillage, comme le ferait une couche de
 données gérée par un fournisseur cloud. Dapr isole le code du courtier de
-messages : passer de Kafka à RabbitMQ revient à changer un fichier YAML, pas
-une ligne de Java ou de Python. Istio prend en charge le chiffrement et les
+messages : le courtier est choisi dans un fichier YAML, et aucun service ne
+contient de code propre à Kafka. Changer de courtier ne devrait donc pas
+toucher au Java ni au Python ; je ne l'ai pas essayé. Istio prend en charge le chiffrement et les
 nouvelles tentatives, si bien que le code des services n'en contient pas.
 
 \section{Découpage en microservices}
@@ -482,9 +485,10 @@ Java~17 lit la limite mémoire du conteneur, mais ne donne par défaut que
 pour Hibernate et Spring. L'option \code{-XX:MaxRAMPercentage=70} porte le tas
 à environ 358~Mio et laisse le reste à la pile et au métaespace.
 
-Une version Docker Compose (\code{docker-compose.yml}) lance les mêmes
-services avec leurs sidecars Dapr, sans Kubernetes ; elle a servi aux premiers
-tests de bout en bout.
+Une version Docker Compose (\code{docker-compose.yml}) lance les huit
+services et l'interface avec leurs sidecars Dapr, sans Kubernetes ni Istio.
+Elle a servi aux premiers tests de bout en bout ; elle reste sur les
+versions~1.0.0 et ne contient pas la salle de contrôle.
 
 \section{Kubernetes}
 \label{sec:kubernetes}
@@ -515,9 +519,9 @@ Les bases, Redis et Kafka sont des StatefulSets (identité stable
 Deployments, interchangeables, que l'HPA peut multiplier. Les secrets (mot de
 passe des bases, clé de signature des jetons, comptes) sont des Secrets
 Kubernetes créés à partir d'un fichier \code{.env} exclu du dépôt. Les
-manifestes sont générés par \code{tools/gen\_k8s.py} afin que les neuf
+manifestes sont générés par \code{tools/gen\_k8s.py} afin que tous les
 services restent identiques dans leur forme : modifier une sonde se fait une
-fois, pas neuf.
+fois, pas service par service.
 
 \section{Maillage de services Istio}
 \label{sec:istio}
@@ -537,7 +541,7 @@ Le tableau~\ref{tab:istio} liste les ressources appliquées.
     \toprule
     \rowcolor{headerblue}
     \tete{Ressource} & \tete{Effet} \\
-    \code{Gateway}, \code{VirtualService crm-entry} & \code{/api/} vers \code{api-gateway} avec un délai maximal de 10~s, le reste vers \code{web-ui} \\
+    \code{Gateway}, \code{VirtualService crm-entry} & \code{/api/} vers \code{api-gateway} avec un délai maximal de 10~s ; \code{/control} vers la salle de contrôle ; \code{/jaeger} vers Jaeger ; le reste vers \code{web-ui}, réparti entre ses versions v1 et v2 \\
     \code{PeerAuthentication default} & mTLS en mode STRICT dans tout l'espace \code{crm} \\
     \code{VirtualService} (customer, deal) & 2 nouvelles tentatives sur erreur 5xx ou connexion coupée, 2~s par tentative \\
     \code{DestinationRule} (customer, deal) & un pod qui renvoie 3 erreurs 5xx de suite est écarté 30~s \\
@@ -1452,7 +1456,8 @@ après lecture, ce qui permet à un nouvel abonné de relire l'historique depuis
 le début (\code{initialOffset: oldest}) et explique la reprise observée après
 l'arrêt d'\code{invoice-service}. En échange, Kafka est le composant le plus
 lourd du cluster : 457~Mio mesurés au repos (\code{kubectl top}), contre 27 à
-45~Mio pour chaque PostgreSQL. Dapr rend ce choix réversible.
+45~Mio pour chaque PostgreSQL. Comme le code ne dépend pas de Kafka, ce
+choix pourrait être revu sans réécrire les services.
 
 \subsection*{Dapr entre le code et le courtier}
 
@@ -1525,7 +1530,7 @@ Secrets Kubernetes (tableau~\ref{tab:securite}).
     \tete{Risque} & \tete{Mesure} \\
     Appel d'une API sans être connecté & JWT exigé par \code{api-gateway} sur toutes les routes sauf la connexion ; 401 sinon \\
     Vol de la base des comptes & pas de base de comptes : mots de passe lus depuis un Secret et comparés à leur empreinte BCrypt \\
-    Écoute du trafic interne & mTLS STRICT entre tous les pods de l'espace \code{crm} \\
+    Écoute du trafic interne & mTLS STRICT entre tous les pods de l'espace \code{crm} ; la liaison vers les bases n'est pas couverte (voir les limites) \\
     Pod compromis dans le cluster & aucun appel possible sans certificat du maillage ; services sans privilèges \\
     Fuite de secrets par le dépôt & \code{.env} dans \code{.gitignore}, \code{.env.example} sans valeur réelle \\
     Saturation d'un service & limites CPU et mémoire par conteneur, HPA, délai de 10~s sur l'entrée \\
@@ -1556,8 +1561,10 @@ fait sur le cluster donne trois endroits où elles sortent des bases :
   \item les notifications, dans Redis, contiennent le nom du client ; la
         liste est plafonnée à 200~éléments, ce qui limite la conservation.
 \end{itemize}
-Les données circulent chiffrées entre pods (mTLS) et seuls les comptes
-authentifiés y accèdent ; les bases ne sont pas chiffrées sur disque. Pour
+Entre les pods de l'espace \code{crm}, les données circulent chiffrées
+(mTLS), et seuls les comptes authentifiés y accèdent. En revanche, la
+liaison entre un service et sa base, dans \code{crm-data} hors maillage,
+n'est pas chiffrée, et les bases ne le sont pas non plus sur disque. Pour
 la conformité, deux corrections suffiraient : ne journaliser que les
 identifiants des événements, et retirer la chaîne de requête du format du
 journal d'accès d'Envoy. Elles ne sont pas encore faites.
@@ -1578,6 +1585,7 @@ cette contrainte (tableau~\ref{tab:limites}).
     \rowcolor{headerblue}
     \tete{Limite} & \tete{Conséquence} & \tete{Piste} \\
     Cluster kind à un nœud & l'HPA ajoute des pods, jamais de machines & Cluster Autoscaler sur un cluster managé \\
+    Bases hors maillage & la liaison service--base n'est pas chiffrée & TLS de PostgreSQL, ou bases dans le maillage \\
     Une instance Kafka, une par base & la perte d'une instance rend le service indisponible & 3 brokers Kafka, PostgreSQL répliqué \\
     Rôles vérifiés seulement par la salle de contrôle & un commercial a tous les droits sur l'API métier & règles par route dans \code{api-gateway} \\
     Notifications sans idempotence & un événement livré deux fois s'affiche deux fois (observé une fois sur 200) & clé de déduplication par événement dans Redis \\
@@ -1595,8 +1603,9 @@ cette contrainte (tableau~\ref{tab:limites}).
 
 Le démarrage des services Java est le principal frein à l'autoscaling :
 43~s entre la première demande de pods (60~s) et leur disponibilité (103~s).
-Une compilation native avec GraalVM réduirait ce délai, au prix d'une
-construction d'image plus longue ; je ne l'ai pas mesurée.
+Une compilation native avec GraalVM est la piste habituelle pour réduire ce
+délai, au prix d'une construction d'image plus longue ; je ne l'ai pas
+essayée.
 
 % ======================================================================
 \chapter{Conclusion}
@@ -1629,8 +1638,9 @@ cours ont été appliquées une à une : supervision distincte du monitoring,
 alertes avec un délai de détection mesuré (33 à 87~s), quatre stratégies de
 déploiement dont un canary et un miroir pilotés par Istio, traces Jaeger,
 et une chaîne d'intégration continue qui teste et analyse chaque image. Les
-suites naturelles sont donc une alerte sur les
-erreurs, deux pods par service appelé, la vérification des rôles, la
+suites naturelles sont un canal de notification pour les alertes
+(Alertmanager), deux pods par service appelé, la mise à jour de Spring Boot
+signalée par Trivy, la vérification des rôles, la
 réplication de Kafka et des bases, et le passage sur un cluster multi-nœuds.
 
 % ======================================================================
@@ -1665,6 +1675,8 @@ tools/svc.sh status     # état des services ; aussi stop, start, restart, logs,
     \code{http://localhost:8088/api} & API, jeton par \code{POST /api/auth/login} \\
     \code{http://localhost:3000} & Grafana, dossier \code{crm} \\
     \code{http://localhost:20001/kiali} & Kiali \\
+    \code{http://localhost:8088/jaeger} & Jaeger, traces \\
+    \code{http://localhost:8088/control/} & salle de contrôle (compte \code{ADMIN}) \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -1679,14 +1691,68 @@ tools/svc.sh status     # état des services ; aussi stop, start, restart, logs,
     \toprule
     \rowcolor{headerblue}
     \tete{Dossier} & \tete{Contenu} \\
-    \code{services/} & les 8 microservices et l'interface, un Dockerfile chacun \\
-    \code{k8s/} & manifestes Kubernetes et Istio ; \code{k8s/platform/} pour Istio, Prometheus, Grafana, Kiali \\
+    \code{services/} & les 8 microservices, l'interface et la salle de contrôle, un Dockerfile chacun ; tests JUnit dans \code{src/test} \\
+    \code{k8s/} & manifestes Kubernetes et Istio ; \code{k8s/platform/} pour Istio, Prometheus (et ses alertes), Grafana, Kiali, Jaeger \\
+    \code{.github/workflows/} & chaîne d'intégration continue (tests, images, Trivy) \\
     \code{dapr/components/} & composant pub/sub pour Docker Compose \\
     \code{loadtest/}, \code{results/} & scénario k6 et mesures brutes \\
     \code{tools/} & générateurs de manifestes, déploiement, administration (\code{svc.sh}, \code{renew\_mesh.sh}) et tests (\code{test\_*}, \code{capacity.sh}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+% ======================================================================
+\chapter{Glossaire}
+\label{ch:glossaire}
+% ======================================================================
+
+Les termes techniques du rapport, dans l'ordre où ils apparaissent pour la
+plupart.
+
+\begin{description}[style=nextline, leftmargin=1.2em, itemsep=3pt, font=\normalfont\bfseries]
+  \item[API REST] interface d'un service accessible en HTTP : une URL par ressource (\code{/customers}) et une méthode par action (GET lire, POST créer, PATCH modifier).
+  \item[OpenAPI, Swagger] description standard d'une API REST ; Swagger l'affiche sous forme de page de test (\code{/docs}).
+  \item[Microservice] petit service déployé seul, responsable d'un seul domaine métier, avec sa propre base de données.
+  \item[Passerelle API] point d'entrée unique des appels à l'API ; ici \code{api-gateway}, qui vérifie le jeton puis transmet au bon service.
+  \item[JWT, HS256] jeton signé qui prouve l'identité de l'utilisateur ; HS256 est une signature avec un secret partagé entre \code{auth-service} et la passerelle.
+  \item[BCrypt] fonction de hachage lente pour les mots de passe : on compare l'empreinte, jamais le mot de passe en clair.
+  \item[Conteneur, image Docker] l'image est le paquet figé d'une application et de ses dépendances ; le conteneur est cette image en cours d'exécution.
+  \item[Kubernetes, kind] Kubernetes orchestre les conteneurs : il les place, les relance et les multiplie. kind fait tourner un cluster Kubernetes dans un conteneur Docker sur un poste.
+  \item[Pod] plus petite unité de Kubernetes : un ou plusieurs conteneurs qui partagent le réseau, ici l'application, Envoy et Dapr.
+  \item[Deployment, ReplicaSet] le Deployment décrit la version voulue et le nombre de pods ; chaque version produit un ReplicaSet, ce qui permet le retour arrière.
+  \item[StatefulSet] comme un Deployment, mais avec une identité et un disque stables par pod ; utilisé pour les bases et Kafka.
+  \item[Service (Kubernetes)] adresse stable devant un groupe de pods, qui répartit les requêtes entre les pods prêts.
+  \item[Espace de noms] partition logique du cluster (\code{crm}, \code{crm-data}) avec ses propres droits et règles.
+  \item[Secret, ConfigMap] objets qui donnent une configuration aux pods ; le Secret pour les valeurs sensibles (mots de passe), la ConfigMap pour le reste.
+  \item[Sondes] vérifications faites par Kubernetes : démarrage (l'application a-t-elle fini de démarrer ?), vivacité (faut-il la relancer ?), disponibilité (peut-elle recevoir du trafic ?).
+  \item[HPA, metrics-server] le Horizontal Pod Autoscaler ajoute ou retire des pods selon le CPU mesuré par metrics-server.
+  \item[Service mesh, Istio] couche qui gère le trafic entre services sans toucher au code ; Istio en est une implémentation.
+  \item[Envoy, sidecar] Envoy est le proxy qu'Istio ajoute dans chaque pod ; un sidecar est un conteneur auxiliaire placé à côté de l'application.
+  \item[mTLS, mode STRICT] TLS mutuel : les deux côtés présentent un certificat ; en mode STRICT, toute connexion sans certificat du maillage est refusée.
+  \item[VirtualService, DestinationRule] règles Istio : le VirtualService dit où envoyer une requête (routes, poids, délais, nouvelles tentatives) ; la DestinationRule définit les versions et l'éjection des pods en erreur.
+  \item[AuthorizationPolicy] règle Istio qui autorise ou refuse des connexions ; utilisée ici pour couper un lien volontairement.
+  \item[Dapr] runtime placé en sidecar qui offre aux services des fonctions prêtes à l'emploi (publication d'événements, appel d'un autre service) par une simple API HTTP sur \code{localhost:3500}.
+  \item[Pub/sub, sujet] un service publie un message sur un sujet (\code{deal-won}) sans savoir qui le lira ; les abonnés au sujet le reçoivent.
+  \item[Invocation de service] appel d'un autre service par l'intermédiaire de Dapr, qui le trouve par son nom et applique la politique de résilience.
+  \item[Disjoncteur] après plusieurs échecs, refuse les appels pendant un temps au lieu de laisser chaque requête attendre un service en panne.
+  \item[CloudEvents] format standard d'enveloppe pour les événements, utilisé par Dapr.
+  \item[Kafka, groupe de consommateurs] courtier qui garde les messages sur disque ; chaque groupe de consommateurs lit tous les messages d'un sujet à son rythme.
+  \item[Livraison au moins une fois] garantie de Kafka : un message n'est pas perdu, mais peut arriver deux fois.
+  \item[Idempotence] traiter deux fois le même message donne le même résultat qu'une fois (une seule facture par affaire).
+  \item[Cohérence à terme] les données de deux services finissent par concorder, avec un court délai entre les deux.
+  \item[HikariCP] pool de connexions à la base des services Spring Boot ; 10 connexions par pod par défaut.
+  \item[Prometheus, Grafana, Kiali] Prometheus collecte les métriques ; Grafana les affiche en tableaux de bord ; Kiali dessine le graphe du maillage.
+  \item[Trace, span, Jaeger] une trace suit une requête d'un service à l'autre ; chaque étape est un span ; Jaeger les stocke et les affiche.
+  \item[Monitoring, supervision] le monitoring collecte et affiche ; la supervision détecte, alerte et agit.
+  \item[p95] valeur sous laquelle se trouvent 95~\% des mesures : un p95 de 46~ms signifie que 95~\% des requêtes ont répondu en moins de 46~ms.
+  \item[MTTF, MTBF, MTTR, MTTD] durée moyenne avant une panne, entre deux pannes, pour réparer, pour détecter.
+  \item[SLA, objectif de service] engagement chiffré sur la qualité du service (disponibilité, temps de réponse).
+  \item[Rolling, canary, blue-green, miroir] mise à jour pod par pod ; nouvelle version pour une petite part du trafic ; bascule complète d'une version à l'autre ; copie du trafic vers la nouvelle version sans utiliser ses réponses.
+  \item[CI/CD, GitOps] intégration continue (chaque modification est construite et testée) et déploiement continu ; GitOps fait de Git la source de l'état du cluster, en mode push (la chaîne pousse) ou pull (un agent dans le cluster tire).
+  \item[DevSecOps, Trivy, CVE] la sécurité intégrée à la chaîne ; Trivy analyse les images ; une CVE est une vulnérabilité publique numérotée.
+  \item[k6] outil de test de charge : il envoie un débit de requêtes choisi et mesure les réponses.
+  \item[RGPD] règlement européen sur les données personnelles : minimiser, protéger et tracer leur usage.
+\end{description}
 
 % ======================================================================
 % Bibliographie

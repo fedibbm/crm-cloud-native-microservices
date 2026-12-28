@@ -1078,6 +1078,7 @@ localhost:20001   Kiali</div></div>
           <table class="tb">
             <tr><th>Limite</th><th>Conséquence</th><th>Piste</th></tr>
             <tr><td>Cluster kind à un nœud</td><td>l'HPA ajoute des pods, jamais de machines</td><td>Cluster Autoscaler sur un cluster managé</td></tr>
+            <tr><td>Bases hors maillage</td><td>liaison service–base non chiffrée</td><td>TLS de PostgreSQL</td></tr>
             <tr><td>Un broker Kafka, une instance par base</td><td>la perte d'une instance arrête le service</td><td>3 brokers, PostgreSQL répliqué</td></tr>
             <tr><td>Rôles non vérifiés</td><td>un commercial a tous les droits</td><td>règles par route dans <code>api-gateway</code></td></tr>
             <tr><td>Comptes en variables d'environnement</td><td>un nouvel utilisateur demande un redéploiement</td><td>fournisseur OIDC (Keycloak)</td></tr>
