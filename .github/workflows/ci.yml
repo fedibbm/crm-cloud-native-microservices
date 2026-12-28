@@ -71,7 +71,7 @@ jobs:
       - name: Construction de l'image
         run: docker build -t crm/${{ matrix.service }}:ci services/${{ matrix.service }}
       - name: Analyse de vulnérabilités (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: crm/${{ matrix.service }}:ci
           severity: CRITICAL,HIGH
