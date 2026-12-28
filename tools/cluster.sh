@@ -14,7 +14,7 @@ dapr init -k --runtime-version 1.14.4 --enable-mtls=false --set global.ha.enable
 
 kubectl apply -f k8s/platform/metrics-server.yaml
 python3 tools/gen_dashboard.py
-kubectl apply -f k8s/platform/addon-prometheus.yaml -f k8s/platform/crm-dashboard.yaml \
+kubectl apply -f k8s/platform/addon-prometheus.yaml -f k8s/platform/addon-jaeger.yaml -f k8s/platform/crm-dashboard.yaml \
   -f k8s/platform/addon-grafana.yaml -f k8s/platform/addon-kiali.yaml
 kubectl -n istio-system rollout status deployment --timeout=300s
 echo "Plateforme prête. Étape suivante : tools/build.sh puis tools/deploy.sh"

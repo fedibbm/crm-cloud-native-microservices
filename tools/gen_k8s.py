@@ -11,7 +11,7 @@ OUT = Path(__file__).resolve().parent.parent / "k8s"
 VERSION = "1.0.0"
 # Version déployée par service ; les autres restent en VERSION.
 # deal-service 1.1.0 : appel à customer-service par Dapr, 503 au lieu de « client inexistant » en cas de panne.
-VERSIONS = {"deal-service": "1.1.0"}
+VERSIONS = {"deal-service": "1.1.0", "control-service": "1.0.1"}  # control-service 1.0.1 : PyJWT 2.14.0 (CVE signalée par Trivy)
 # Interface : deux versions côte à côte ; Istio répartit le trafic (canary, blue-green, miroir).
 WEB_UI = {"v1": "1.0.0", "v2": "2.0.0"}
 WEB_UI_WEIGHTS = {"v1": 0, "v2": 100}     # état final : v2 promue à 100 %
