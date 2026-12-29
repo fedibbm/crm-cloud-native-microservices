@@ -207,7 +207,7 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
     <!-- 2. Exigences -->
     <section class="slide" data-sec="0"><header class="head"><div class="logos"><span class="logo enit" role="img" aria-label="ENIT"></span><span class="course">Services et administration des réseaux</span></div><nav class="sections" aria-label="Sections"><button type="button">Contexte</button><button type="button">Architecture</button><button type="button">Déploiement</button><button type="button">Résultats</button><button type="button">Administration</button><button type="button">Bilan</button></nav></header>
       <div class="body">
-        <h1 class="t">Chaque exigence de l'énoncé est en place et vérifiée sur le cluster</h1>
+        <h1 class="t">Chaque exigence est en place et vérifiée sur le cluster</h1>
         <div class="content">
           <table class="tb">
             <tr><th>Exigence</th><th>Réalisation</th><th class="n">Diapo</th></tr>
@@ -225,24 +225,24 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
       <div class="notes">0:50, fin à 1:30. Ne pas lire le tableau. Dire que chaque ligne a sa preuve plus loin, avec le numéro de diapo. Les deux points sur lesquels j'insiste : une base par service, et un autoscaling mesuré, pas seulement configuré.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
-    <!-- 3. Attendus en séance -->
+    <!-- 3. Administration -->
     <section class="slide" data-sec="0"><header class="head"><div class="logos"><span class="logo enit" role="img" aria-label="ENIT"></span><span class="course">Services et administration des réseaux</span></div><nav class="sections" aria-label="Sections"><button type="button">Contexte</button><button type="button">Architecture</button><button type="button">Déploiement</button><button type="button">Résultats</button><button type="button">Administration</button><button type="button">Bilan</button></nav></header>
       <div class="body">
-        <h1 class="t">Chaque notion du cours d'administration a sa mesure sur le cluster</h1>
+        <h1 class="t">Chaque volet d'administration a sa mesure sur le cluster</h1>
         <div class="content">
           <table class="tb">
-            <tr><th>Attendu (cours et séance)</th><th>Ce qui a été fait et mesuré</th><th class="n">Diapo</th></tr>
+            <tr><th>Volet</th><th>Ce qui a été fait et mesuré</th><th class="n">Diapo</th></tr>
             <tr><td>Communication avec Dapr</td><td>pub/sub sur Kafka, invocation Dapr avec disjoncteur</td><td class="n">7–8, 18</td></tr>
             <tr><td>Exploitation, nouvelles versions</td><td>rolling, canary, blue-green, miroir : 0 échec</td><td class="n">19–20</td></tr>
             <tr><td>Maintenance</td><td>incident réel : certificats expirés, réparé et daté</td><td class="n">21</td></tr>
             <tr><td>Monitoring et supervision</td><td>métriques, traces Jaeger ; alertes et actions automatiques</td><td class="n">16–17, 22</td></tr>
             <tr><td>MTTF, MTBF, MTTR ; capacité</td><td>pannes provoquées ; limite réelle à 10 pods</td><td class="n">23–24</td></tr>
             <tr><td>DevOps, DevSecOps</td><td>CI GitHub Actions, 10 tests, analyse Trivy</td><td class="n">25</td></tr>
-            <tr><td>Quelque chose d'original</td><td>salle de contrôle : on casse le CRM en direct</td><td class="n">26–27</td></tr>
+            <tr><td>Démonstration</td><td>salle de contrôle : on casse le CRM en direct</td><td class="n">26–27</td></tr>
           </table>
         </div>
       </div>
-      <div class="notes">0:40, fin à 2:10. Ces points viennent de la séance. Chacun a une diapo avec une mesure faite sur le cluster ; la partie Administration y répond directement.</div>
+      <div class="notes">0:40, fin à 2:10. Chacun de ces points a une diapo avec une mesure faite sur le cluster ; la partie Administration y répond directement.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- 3. Interface -->
@@ -773,7 +773,7 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
           </div>
         </div></div>
       </div>
-      <div class="notes">0:50, fin à 16:20. Le cours demande les trois piliers de l'observabilité : métriques, journaux, traces. Les traces : chaque proxy Envoy produit un span, Istio les envoie à Jaeger. Ici une recherche : entrée, passerelle, customer-service, un seul identifiant, 5 ms. Limite honnête : là où le code ne recopie pas les en-têtes, la trace se coupe.</div>
+      <div class="notes">0:50, fin à 16:20. Les trois piliers de l'observabilité : métriques, journaux, traces. Les traces : chaque proxy Envoy produit un span, Istio les envoie à Jaeger. Ici une recherche : entrée, passerelle, customer-service, un seul identifiant, 5 ms. Limite honnête : là où le code ne recopie pas les en-têtes, la trace se coupe.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- Lien synchrone en panne -->
@@ -809,7 +809,7 @@ web-ui-…q9vc8                <span class="g">2/2</span>     Running</div></div
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 17:30. Point « problèmes du lien synchrone ». J'ai arrêté customer-service et tenté de créer une affaire. En 1.0.0, le code prenait toute réponse non 200 pour un client inexistant : le message était faux. En 1.1.0, l'appel passe par l'invocation Dapr ; 404 veut dire client inexistant, le reste donne 503 avec un message utile. Le premier appel fait trois tentatives, puis le disjoncteur s'ouvre et les suivants sont refusés en moins d'un dixième de seconde. Le lien asynchrone, lui, ne bloque jamais le commercial : la facture arrive en retard (diapo 12).</div>
+      <div class="notes">1:10, fin à 17:30. J'ai arrêté customer-service et tenté de créer une affaire. En 1.0.0, le code prenait toute réponse non 200 pour un client inexistant : le message était faux. En 1.1.0, l'appel passe par l'invocation Dapr ; 404 veut dire client inexistant, le reste donne 503 avec un message utile. Le premier appel fait trois tentatives, puis le disjoncteur s'ouvre et les suivants sont refusés en moins d'un dixième de seconde. Le lien asynchrone, lui, ne bloque jamais le commercial : la facture arrive en retard (diapo 12).</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- Exploitation et nouvelles versions -->
@@ -860,7 +860,7 @@ kubectl rollout history deploy/deal-service</div>
         </div></div>
         <p class="small" style="margin-top:12px">200 requêtes par étape vers <code>localhost:8088</code> ; bascule appliquée en moins de 1,1 s, contre 55 à 63 s pour un rolling Java.</p>
       </div>
-      <div class="notes">1:00, fin à 19:40. Les stratégies du cours, toutes réalisées. L'interface tourne en deux versions, Istio choisit qui reçoit quoi. Canary : 16 requêtes sur 200 vers la v2. Miroir : l'utilisateur ne voit que la v1, mais la v2 reçoit une copie de chaque requête. Blue-green : bascule et retour en une seconde. Le coût du blue-green, c'est de faire tourner les deux versions : léger pour nginx, environ 305 Mio par pod Java.</div>
+      <div class="notes">1:00, fin à 19:40. Quatre stratégies, toutes réalisées. L'interface tourne en deux versions, Istio choisit qui reçoit quoi. Canary : 16 requêtes sur 200 vers la v2. Miroir : l'utilisateur ne voit que la v1, mais la v2 reçoit une copie de chaque requête. Blue-green : bascule et retour en une seconde. Le coût du blue-green, c'est de faire tourner les deux versions : léger pour nginx, environ 305 Mio par pod Java.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- Incident des certificats -->
@@ -908,7 +908,7 @@ kubectl rollout history deploy/deal-service</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 22:00. Distinction du cours : le monitoring collecte, la supervision agit. Le CRM corrige déjà seul les pannes simples : kubelet, Deployment, HPA, Istio, Dapr. Ce qui manquait, c'était d'alerter : trois règles Prometheus, et la salle de contrôle mesure le délai de détection. Plancher d'environ 30 s : relevé, condition maintenue, évaluation. Une panne de 19 s passe en dessous, c'est voulu. L'incident des certificats aurait été vu en une à deux minutes au lieu de 3 h 47 ; c'est une estimation. Limite : pas encore de courriel, Alertmanager serait l'étape suivante.</div>
+      <div class="notes">1:10, fin à 22:00. Distinction : le monitoring collecte, la supervision agit. Le CRM corrige déjà seul les pannes simples : kubelet, Deployment, HPA, Istio, Dapr. Ce qui manquait, c'était d'alerter : trois règles Prometheus, et la salle de contrôle mesure le délai de détection. Plancher d'environ 30 s : relevé, condition maintenue, évaluation. Une panne de 19 s passe en dessous, c'est voulu. L'incident des certificats aurait été vu en une à deux minutes au lieu de 3 h 47 ; c'est une estimation. Limite : pas encore de courriel, Alertmanager serait l'étape suivante.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- MTTR -->
@@ -1019,7 +1019,7 @@ too many clients already</div>
           </div>
         </div></div>
       </div>
-      <div class="notes">1:10, fin à 25:40. DevOps et DevSecOps du cours. Le dépôt est sur GitHub ; chaque push compile, lance 10 tests, vérifie que les manifestes correspondent au générateur, construit les 10 images et les analyse avec Trivy. Trivy a trouvé une faille critique dans PyJWT, la bibliothèque qui vérifie les jetons de la salle de contrôle : corrigée, republiée en 1.0.1, réanalysée. Les autres sont connues et je dis comment les corriger. Le déploiement reste manuel parce que GitHub ne peut pas joindre mon poste : ce serait du GitOps pull avec ArgoCD.</div>
+      <div class="notes">1:10, fin à 25:40. DevOps et DevSecOps. Le dépôt est sur GitHub ; chaque push compile, lance 10 tests, vérifie que les manifestes correspondent au générateur, construit les 10 images et les analyse avec Trivy. Trivy a trouvé une faille critique dans PyJWT, la bibliothèque qui vérifie les jetons de la salle de contrôle : corrigée, republiée en 1.0.1, réanalysée. Les autres sont connues et je dis comment les corriger. Le déploiement reste manuel parce que GitHub ne peut pas joindre mon poste : ce serait du GitOps pull avec ArgoCD.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- Salle de contrôle -->
@@ -1067,7 +1067,7 @@ localhost:3000    Grafana
 localhost:20001   Kiali</div></div>
         </div></div>
       </div>
-      <div class="notes">3:30, fin à 30:10. Démo en direct. Étape 4 : proposer au professeur de cliquer lui-même dans la salle de contrôle. Lancer k6 dès la fin de l'étape 4 et le regarder dans la salle de contrôle (les points de pods passent de 1 à 5) : les pods mettent environ 1 min 45 à être prêts, montrer Grafana pendant ce temps. Si le cluster ne répond pas, passer la vidéo de démonstration.</div>
+      <div class="notes">3:30, fin à 30:10. Démo en direct. Étape 4 : proposer de cliquer lui-même dans la salle de contrôle. Lancer k6 dès la fin de l'étape 4 et le regarder dans la salle de contrôle (les points de pods passent de 1 à 5) : les pods mettent environ 1 min 45 à être prêts, montrer Grafana pendant ce temps. Si le cluster ne répond pas, passer la vidéo de démonstration.</div>
     <footer class="foot"><span>Fedi Ben Brahim · CRM cloud native en microservices · ENIT 2026–2027</span><span class="num"></span></footer></section>
 
     <!-- 17. Limites -->
